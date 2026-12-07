@@ -4,53 +4,57 @@ Rule (agreed 2026-11-18): a clean-up or refactoring must reproduce the numbers
 exactly ("make test"). Anything that changes the numbers is listed here and
 done as its own commit, with a before/after report from jecCompare.
 
-Line numbers of reprocess.C, softrad3.C and globalFitSyst.C refer to the
-files in input/. Input files named rootfiles/... and DP2021033*/...
-are in input/prefit/. globalFitL3Res.C was replaced by the compiled fit
-chain (runFit) and removed; references to it point to the last version in
-the git history (and in ../jecsys).
+Since 2026-12-07 (PROMPTME P04) the reference is DP-2021-033: the macros of the
+UL16, UL17 and UL18 parts of ../jecsysdp2021033, not those of ../jecsys. Items
+marked (jecsys) were found in the jecsys macros (line numbers of their last
+version in the git history of JecSys, before 2026-11-19) and do not exist in the
+DP macros; they are kept for when the jecsys setup is ported again (E2).
 
 A. Physics fixes (change the numbers)
 -------------------------------------
-A1. softrad3.C:37-51  getY(): dx is never updated, so the test
+A1. softrad3.C:35-38 (UL16 part)  getY(): dx is never updated, so the test
     "fabs(x-pt)<dx" is always false. The function returns the FIRST point in
     (ptmin, ptmax), not the one closest to pt. Fix: set dx = fabs(x-pt) when
     j is chosen.
-A2. reprocess.C:3141-3146  gamma+jet mass correction is applied only to
+A2. (jecsys) reprocess.C:3141-3146  gamma+jet mass correction is applied only to
     mpfchs1/ptchs/mpf1, not to mpfn/mpfu ("DP_2021 (bug!)"). The "latest"
     variant is in the comment just above it.
 A3. (closed) The bitmask marked "bug!" in globalFitL3Res.C no longer exists:
     a nuisance names its channels in the datacard.
 A4. Nuisance sources 17/19 and 18/20 have identical shapes, so the fit cannot
     separate them. Decide whether to merge or replace them.
-A5. Review the 56 "DP_2021" markers (grep DP_2021 input/*.C): settings reverted for
+A5. (jecsys) Review the 56 "DP_2021" markers (grep DP_2021 input/*.C): settings reverted for
     the DP note (e.g. useGluonJES=false, usePFG/fitPFG=false,
     fitPF_delta=0.20, correctZMass=false). Each one becomes an explicit
     config value with a _note. Decide which to restore. Those of the fit are
     in config/MakeCard.json and config/JesModel9.json; the others are still
     in the macros.
-A6. reprocess.C:50  fitUncMin = 0 with the comment "Some bug if unc<0?".
+A6. reprocess.C:54 (UL16; UL17:45, UL18:56)  fitUncMin = 0 with the comment "Some bug if unc<0?".
     Find the cause.
 
 B. Placeholder inputs used for every year (hidden dependencies)
 ---------------------------------------------------------------
-B1. globalFitSyst.C:181  photon gain from GamHistosFill_data_2018ABCD_v19
+B1. (jecsys) globalFitSyst.C:181  photon gain from GamHistosFill_data_2018ABCD_v19
     (2018 data) is used for all years.
-B2. globalFitSyst.C:277  hadW FSR from rootfiles/hadWMC16GHV7_JEC.root, which
+B2. (jecsys) globalFitSyst.C:277  hadW FSR from rootfiles/hadWMC16GHV7_JEC.root, which
     is a stand-in built from jecdataRun2Test.root (see missing.md in
     jecsys). It is used for all years.
-B3. globalFitSyst.C:338  ratio/eta00-13/hdm_cmb_mj from the archived Run 2
+B3. (jecsys) globalFitSyst.C:338  ratio/eta00-13/hdm_cmb_mj from the archived Run 2
     result rootfiles/jecdataRun2Test.root, used for all years.
-B4. reprocess.C:3520-3524  UL17 RunC L1RC/L1FastJet SimpleL1 JECs are used
-    for UL17 and UL18 (and Run2/lowPU).
-B5. globalFitSyst.C:~100-180  Zee -> gamma+jet mass-scale functions
-    "copied from reprocess.C" (EOY2017 origin, per the stage docs). Check
-    that they are valid for UL.
+B4. UL17 RunC SimpleL1 JECs (Summer19UL17_RunC_V1_SimpleL1_DATA_L2Residual) are
+    used for UL17 and UL18: "correctors.old" of the UL17 and UL18 blocks of
+    input/config/Reprocess.json, as in the DP macros.
+B5. Zee -> gamma+jet mass-scale function and error matrix (gamMass of
+    input/config/GlobalFitSyst.json) are "copied from reprocess.C", fitted on
+    17Nov17_V10 BCDEF (EOY2017). Check that they are valid for UL.
 B6. 2016GH reads 2016BCDEF's output as its reference (refIOV). This is by
     design, and it is declared as "refIov" in config/Inputs.json.
 
-C. CorLevel = L1L2Res (kept as an option, but cannot run today)
----------------------------------------------------------------
+C. CorLevel = L1L2Res
+---------------------
+(closed 2026-12-07) UL17 and UL18 run at L1L2Res with the inputs of the DP parts,
+as in DP-2021-033 ("corLevel" in config/Inputs.json); UL16 runs at L1L2L3Res. The
+probe below is about the jecsys inputs and is kept only for E2.
 Probe on 2026-11-18: the chain was run with CorLevel="L1L2Res" against all
 local inputs (jecsys + ../JERCProtoLab). Every epoch stops at its first
 missing file, so there may be more missing files after these:
@@ -70,7 +74,8 @@ D. Clean-ups that do not change the numbers
 D1-D4. (done 2026-11-19, with the macros: the C++ classes do not have these) reprocess.C
     "RAED" in the Run2Test branch, softrad3.C "dR_m>0 | dR_m<0" and its unused argument
     dodijet, reprocess.C opening the unused rootfiles/th2d_jeteta_zpt.root.
-D5. hruncl (JecBands) is written but never read; kept for byte parity with the macros.
+D5. (closed 2026-12-07) hruncl is no longer written: nothing reads it, and the DP port
+    does not need byte parity with the jecsys macros.
 D6. (done) The fit result is written to output/postfit/<corLevel>/<epoch>/result.json
     instead of being appended as a C++ snippet to textFiles/globalFitL3Res.txt.
 D7. (done 2026-11-19) Exit crash "double free or corruption" of the macros (tdrstyle_mod15.C
@@ -92,32 +97,58 @@ F1. Remove the four inactive hadW FSR nuisances (fsr_*_hadw rows of "-"). They a
     free parameters that stay at 0 +- 1; kept only because the parameter list must
     match the old fit. Changes the last digits (parameter order), so it needs a
     before/after report. Same commit: decide A4 (scale_* = hdmscale_* in UL16).
-F2. Goodness of fit: toys give a much smaller expected chi2 than the ndf (2016GH:
+F2. Goodness of fit (measured 2026-11-18 on the Run2combo setup; redo): toys give a much smaller expected chi2 than the ndf (2016GH:
     median 69 vs ndf 156, observed 134), because of the PF dead zone (delta). Decide
     how the PF points should count, and whether the PF uncertainties need a
     systematic term instead of a dead zone.
 F3. Combined fits: jecCombineCards works, but all channels share the model
     parameters. Add a model (or a model option) with parameters per label, and decide
     which nuisances are correlated between epochs. Then port globalFitRun2 (E2).
-F4. jecMakeCard does not support the samples incjet and dijet, nor FSR by alpha
-    extrapolation. incjet needs sys/hjesfit of the reference IOV: read it from
-    output/postfit/<corLevel>/<refIov>/fit.root (the fit no longer writes into
-    jecdata<epoch>.root).
+F4. (mostly done 2026-12-07) jecMakeCard supports incjet (with sys/hjesfit of the
+    reference IOV, read from output/postfit/<corLevel>/<refIov>/fit.root) and FSR by
+    alpha extrapolation. Still not supported: dijet (not used by DP-2021-033).
 F5. jecFit: --ptMin / --ptMax, and --minimizer Minuit2 (with E1).
-F6. Plots: port the plots of the old globalFitL3Res.C that are still needed (FSR in/out,
-    doubly-shifted), add a plot for -M Impacts. Fix the PDF page size of jecPlotFit
-    (the plot does not fill the page).
+F6. Plots: the DP figures (shifted, doubly shifted) are ported (DpFigure, 2026-12-07).
+    Still open: the other plots of globalFitL3Res.C if needed (FSR in/out, PF
+    fractions as in the DP session), a plot for -M Impacts, and the PDF page size of
+    the FitPlotter plots (the plot does not fill the page).
 F7. Downstream tools that read sys/hjesfit, sys/emat ... from jecdata<epoch>.root or
     textFiles/globalFitL3Res.txt must read output/postfit/<corLevel>/<epoch>/fit.root
     (same object paths) or result.json.
-F8. (done 2026-11-19) The input macros (*.C) are replaced by C++ classes with JSON
-    configs (input/config/<Class>.json), byte-identical for the four epochs
-    (input/README.md; make -C input test against input/test/golden/). The input creation
+F8. (done 2026-11-19, moved to the DP macros 2026-12-07) The input macros (*.C) are
+    replaced by C++ classes with JSON configs (input/config/<Class>.json), matching
+    the DP macros (input/README.md; make -C input test against input/test/golden/). The input creation
     is a stage of its own: input/Makefile, config/, header/, cpp/, bin/, test/. Still
     open:
     one output file per step instead of UPDATE-mode writes into one
     shared jecdata<epoch>.root (then point "forfit" in config/Inputs.json to the new
     files), and reprocess recreating its output before it checks its inputs.
-F9. The step globalFitRenormPF (was globalFitRenormPF.C) still runs, but its output is not
-    used by the fit.
-    Keep it only if globalFitRun2 is ported (E2, F3).
+F9. (closed 2026-12-07) The step globalFitRenormPF is removed: it is not part of the
+    DP chain and nothing read its output. Its last version is in the git history,
+    for when globalFitRun2 is ported (E2, F3).
+
+G. DP-2021-033 port (PROMPTME P04, 2026-12-07)
+-----------------------------------------------
+G1. Refitted FSR for the alpha-extrapolated channels. FitDiagnostics writes
+    fsr/hkfsr2_<channel>[_eig<k>] only for the channels with additive (HDM) FSR.
+    The UL16 and UL18 macros also write it for the reference IOV for the channels
+    with alpha-extrapolated FSR, as (aeff*hk - yeig)/aeff with error sqrt(err2)/aeff
+    (UL18 globalFitL3Res.C:2490-2545; aeff = min(max(alpha, ptreco/pt), 0.45), alpha
+    for multijet). No fit or DP figure reads it; the UL17 macro does not write it.
+G2. ROOT version. The DP outputs were made with ROOT 6.28 (LCG_104), JecSys builds
+    with 6.40. Against the DP outputs: reprocess <= 4e-13, the softrad alpha fits
+    <= 3e-3 relative (UL17 eigenvector shifts), the fitted parameters <= 4e-6,
+    hjesfit <= 1e-8: Minuit's error estimates differ at 1e-8 between the versions.
+    Run under 6.40 the macros give exactly our numbers. Decide whether that is the
+    accepted reference, or whether the goldens should be remade under LCG_104.
+G3. Outputs the DP macros do not have: the UL17 fit writes sys/hjesfit*, eigvec and
+    eigmat (the UL17 macro writes none of them), with the pT binning of
+    input/prefit/rootfiles/drawDeltaJEC_17UL_V2M4res_cp2_all_v4.root, a jecsys file
+    that is not in ../jecsysdp2021033. Keep (consistent outputs for all epochs), or
+    drop "ptBinning" for 2017BCDEF in config/Inputs.json. Apart from that file,
+    input/prefit/ is not read any more (left over from the Run2combo setup).
+G4. Dropped without replacement (nothing in the four fits or DP figures reads them;
+    listed in the _doc of each input/config/*.json): the jme_bplusZ zjet sample and
+    its flavour samples, softrad3(0.0,2.5) and |eta| < 2.5, the dijet response, the
+    Z mass histograms, hruncl, the L1 systematics, the flavour JEC bands, the 2017
+    e+mu zjet placeholder, and the Run 2 combination (globalFitRun2.C, F3).

@@ -1,28 +1,29 @@
 {
-  "_doc": "Epoch registry (README.md). 'roots' are directories relative to the repository root; a path in any config file can start with one, as '{prefit}/jec/...'. 'forfit' is the pre-fit file written by the input creation (make inputs).",
+  "_doc": "Epoch registry (README.md). 'roots' are directories relative to the repository root; a path in any config file can start with one, as '{prefit}/jec/...'. 'forfit' is the pre-fit file written by the input creation (make inputs); 'physicsModel' the model of the fit (config/<model>.json; UL17 used the 2-parameter model in DP-2021-033).",
   "roots": { "card": "input/forfit/card", "postfit": "output/postfit",
-             "prefit": "input/prefit", "forfit": "input/forfit/reprocess", "protolab": "../JERCProtoLab" },
+             "prefit": "input/prefit", "forfit": "input/forfit/reprocess", "protolab": "../JERCProtoLab",
+             "dp": "../jecsysdp2021033" },
   "epochs": {
     "2016BCDEF": {
       "era": "UL16APV", "refIov": "2016BCDEF", "corLevel": "L1L2L3Res",
-      "forfit": "{forfit}/jecdata2016BCDEF.root",
-      "ptBinning": { "file": "{prefit}/DP2021033V2/drawDeltaJEC_16ULJECV5_vsBCDEF.root", "object": "jet_Run16ULBCDEF_fwd",
+      "forfit": "{forfit}/jecdata2016BCDEF.root", "physicsModel": "JesModel9",
+      "ptBinning": { "file": "{dp}/JERCProtoLab/Summer19UL16/L3Residual_incljet/drawDeltaJEC_16ULJECV5_vsBCDEF.root", "object": "jet_Run16ULBCDEF_fwd",
                      "_note": "Only the binning is used (for hjesfit*); was 'hij' in the old globalFitL3Res.C" }
     },
     "2016GH": {
       "era": "UL16", "refIov": "2016BCDEF", "corLevel": "L1L2L3Res",
-      "forfit": "{forfit}/jecdata2016GH.root",
-      "ptBinning": { "file": "{prefit}/DP2021033V2/drawDeltaJEC_16ULJECV5_vsBCDEF.root", "object": "jet_Run16ULGH_fwd" }
+      "forfit": "{forfit}/jecdata2016GH.root", "physicsModel": "JesModel9",
+      "ptBinning": { "file": "{dp}/JERCProtoLab/Summer19UL16/L3Residual_incljet/drawDeltaJEC_16ULJECV5_vsBCDEF.root", "object": "jet_Run16ULGH_fwd" }
     },
     "2017BCDEF": {
-      "era": "UL17", "refIov": "2017BCDEF", "corLevel": "L1L2L3Res",
-      "forfit": "{forfit}/jecdata2017BCDEF.root",
+      "era": "UL17", "refIov": "2017BCDEF", "corLevel": "L1L2Res",
+      "forfit": "{forfit}/jecdata2017BCDEF.root", "physicsModel": "JesModel2",
       "ptBinning": { "file": "{prefit}/rootfiles/drawDeltaJEC_17UL_V2M4res_cp2_all_v4.root", "object": "jet_Run17UL_fwd3" }
     },
     "2018ABCD": {
-      "era": "UL18", "refIov": "2018ABCD", "corLevel": "L1L2L3Res",
-      "forfit": "{forfit}/jecdata2018ABCD.root",
-      "ptBinning": { "file": "{prefit}/rootfiles/drawDeltaJEC_18UL_JECv3.root", "object": "jet_Run18UL_det" }
+      "era": "UL18", "refIov": "2018ABCD", "corLevel": "L1L2Res",
+      "forfit": "{forfit}/jecdata2018ABCD.root", "physicsModel": "JesModel9",
+      "ptBinning": { "file": "{dp}/UL18/rootfiles/drawDeltaJEC_18UL_JECv3.root", "object": "jet_Run18UL_det" }
     }
   }
 }

@@ -22,7 +22,7 @@ std::map<std::string, std::string> nameMap(const SettingsReader& r, const std::s
   if (!object.is_object()) throw JecSysError(r.where() + ": '" + key + "' must be an object");
   std::map<std::string, std::string> names;
   for (auto it = object.begin(); it != object.end(); ++it) {
-    if (it.value().is_null()) continue;
+    if (it.value().is_null() || it.key().rfind('_', 0) == 0) continue;
     if (!it.value().is_string()) throw JecSysError(r.where() + "." + key + ": '" + it.key() + "' must be a string");
     names[it.key()] = it.value().get<std::string>();
   }
@@ -43,11 +43,10 @@ std::vector<Rule> parseRules(const SettingsReader& r, const std::string& key, bo
   for (const Json& entry : r.get<std::vector<Json>>(key)) {
     const std::string where = r.where() + "." + key + "[" + std::to_string(index++) + "]";
     const SettingsReader e(entry, where,
-                           withRange ? std::set<std::string>{"samples", "parents", "types", "range"}
-                                     : std::set<std::string>{"samples", "parents", "types", "op"});
+                           withRange ? std::set<std::string>{"samples", "types", "range"}
+                                     : std::set<std::string>{"samples", "types", "op"});
     Rule rule;
-    if (e.has("samples")) rule.samples = stringSet(e, "samples");
-    if (e.has("parents")) rule.parents = stringSet(e, "parents");
+    rule.samples = stringSet(e, "samples");
     if (e.has("types")) rule.types = stringSet(e, "types");
     if (withRange) {
       const Json range = e.get<Json>("range");
@@ -67,53 +66,73 @@ std::vector<Rule> parseRules(const SettingsReader& r, const std::string& key, bo
 }
 
 Correction parseCorrection(const SettingsReader& corrections, const std::string& key) {
-  const bool mass = key.size() > 4 && key.compare(key.size() - 4, 4, "Mass") == 0;
-  std::set<std::string> keys = {"apply", "sample", "tiers", "types", "notRatioTypes"};
-  if (mass) keys.insert({"ptFactor", "parameters", "range"});
-  if (key == "gamScale") keys.insert("value");
-  if (key == "multijetRecoilScale") keys.insert({"formula", "range", "parameters", "scale"});
-  const SettingsReader r = corrections.child(key, keys);
+  const SettingsReader r =
+      corrections.child(key, {"op", "apply", "sample", "tiers", "types", "notRatioTypes", "formula", "parameters",
+                              "range", "ptFactor", "value"});
   Correction c;
+  c.key = key;
+  c.op = r.get<std::string>("op");
+  if (c.op != "multiply" && c.op != "scale" && c.op != "divide" && c.op != "jerHybrid") {
+    throw JecSysError(r.where() + ": op must be multiply, scale, divide or jerHybrid");
+  }
   c.apply = r.get<bool>("apply");
   c.sample = r.get<std::string>("sample");
   c.tiers = stringSet(r, "tiers");
-  c.types = stringSet(r, "types");
-  c.notRatioTypes = stringSet(r, "notRatioTypes");
-  if (mass || key == "multijetRecoilScale") {
+  if (r.has("types") && !r.json().at("types").is_null()) c.types = stringSet(r, "types");
+  c.notRatioTypes = r.has("notRatioTypes") ? stringSet(r, "notRatioTypes") : std::set<std::string>{};
+  if (c.op == "scale" || c.op == "divide") c.value = r.get<double>("value");
+  if (c.op != "scale") {
+    c.formula = r.get<std::string>("formula");
     std::tie(c.xmin, c.xmax) = r.range("range");
+    if (c.op == "multiply") c.ptFactor = r.has("ptFactor") ? r.get<double>("ptFactor") : 1.0;
     if (c.apply) {
-      if (r.json().at("parameters").is_null()) {
+      if (!r.has("parameters") || r.json().at("parameters").is_null()) {
         throw JecSysError(r.where() + ": 'parameters' is not set for this epoch (null)");
       }
       c.parameters = r.get<std::vector<double>>("parameters");
     }
   }
-  if (mass) c.ptFactor = r.get<double>("ptFactor");
-  if (key == "gamScale") c.value = r.get<double>("value");
-  if (key == "multijetRecoilScale") {
-    c.formula = r.get<std::string>("formula");
-    c.scale = r.get<double>("scale");
-  }
   return c;
+}
+
+std::vector<ReprocessSettings::CombinedJec> parseCombined(const SettingsReader& jec, const std::string& key) {
+  std::vector<ReprocessSettings::CombinedJec> combined;
+  if (!jec.has(key) || jec.json().at(key).is_null()) return combined;
+  for (const Json& entry : jec.get<std::vector<Json>>(key)) {
+    const SettingsReader c(entry, jec.where() + "." + key, {"lumi", "corrector"});
+    combined.push_back({c.get<std::vector<double>>("lumi"), c.get<std::vector<std::string>>("corrector")});
+  }
+  return combined;
 }
 
 }  // namespace
 
-bool ReprocessSettings::Rule::matches(const std::string& sample, const std::string& parent,
-                                      const std::string& type) const {
-  const bool sampleMatches = samples.count(sample) || (!parent.empty() && parents.count(parent));
-  return sampleMatches && (!types || types->count(type));
+bool ReprocessSettings::Rule::matches(const std::string& sample, const std::string& type) const {
+  return samples.count(sample) && (!types || types->count(type));
+}
+
+bool ReprocessSettings::Correction::matches(const std::string& tier, const std::string& type,
+                                            const std::string& sample_) const {
+  if (!(apply && sample_ == sample && tiers.count(tier))) return false;
+  if (types && !types->count(type)) return false;
+  return !(tier == "ratio" && notRatioTypes.count(type));
+}
+
+const std::string& ReprocessSettings::input(const std::string& key) const {
+  const auto it = inputs.find(key);
+  if (it == inputs.end()) throw JecSysError(where_ + ": inputs." + key + " is not set for this epoch");
+  return it->second;
 }
 
 ReprocessSettings ReprocessSettings::parse(const nlohmann::json& json, const std::string& where,
                                            const Inputs& inputs) {
-  const SettingsReader r(
-      json, where,
-      {"verbose", "tiers", "etaBins", "types", "alphas", "fractions", "mpfComponents", "samples", "flavorSets",
-       "products", "inputs", "names", "paths", "countsRebinX", "ratioFromDataMc", "zllMergePtMin", "cleaning",
-       "hadwRatioErrorScale", "ratioErrorsFromDataMc", "multijetRatioWindow", "corrections", "snipe", "style",
-       "massHistograms", "jec"});
+  const SettingsReader r(json, where,
+                         {"verbose", "tiers", "etaBins", "types", "alphas", "fractions", "mpfComponents", "samples",
+                          "products", "inputs", "names", "paths", "countsRebinX", "ratioFromDataMc", "zllMerge",
+                          "writeOrig", "cleaning", "hadwRatioErrorScale", "ratioErrorsFromDataMc",
+                          "multijetRatioWindow", "corrections", "snipe", "style", "jec"});
   ReprocessSettings s;
+  s.where_ = where;
   s.verbose = r.get<bool>("verbose");
   s.tiers = r.get<std::vector<std::string>>("tiers");
   for (const auto& bin : r.get<std::vector<std::vector<double>>>("etaBins")) {
@@ -126,17 +145,9 @@ ReprocessSettings ReprocessSettings::parse(const nlohmann::json& json, const std
   s.mpfComponents = stringSet(r, "mpfComponents");
   s.samples = r.get<std::vector<std::string>>("samples");
 
-  const Json& flavorSets = r.get<Json>("flavorSets");
-  for (auto it = flavorSets.begin(); it != flavorSets.end(); ++it) {
-    const SettingsReader f(it.value(), where + ".flavorSets." + it.key(), {"prefix", "letters"});
-    s.flavorSets[it.key()] = {f.get<std::string>("prefix"), f.get<std::vector<std::string>>("letters")};
-    for (const std::string& letter : s.flavorSets[it.key()].letters) {
-      if (letter.size() != 1) throw JecSysError(f.where() + ": letters must be single characters");
-    }
-  }
-
   const Json& products = r.get<Json>("products");
   for (auto it = products.begin(); it != products.end(); ++it) {
+    if (it.key().rfind('_', 0) == 0 || it.value().is_null()) continue;
     const SettingsReader p(it.value(), where + ".products." + it.key(), {"tiers", "etaBins", "types", "alphas"});
     Product product;
     product.tiers = stringSet(p, "tiers");
@@ -145,28 +156,30 @@ ReprocessSettings ReprocessSettings::parse(const nlohmann::json& json, const std
     for (double alpha : p.get<std::vector<double>>("alphas")) product.alphas.insert(alpha);
     s.products[it.key()] = product;
   }
-
-  const SettingsReader in = r.child("inputs", {"multijet", "incjet", "incjetEra", "pfjet_data", "pfjet_mc", "hadw",
-                                               "gamjet", "zeejet", "zmmjet", "zllDirectory", "zjet", "etaWeights",
-                                               "etaWeightsObject"});
-  const auto path = [&](const std::string& key) { return inputs.resolvePath(required(in, key)); };
-  s.inputs = {path("multijet"), path("incjet"),  required(in, "incjetEra"), path("pfjet_data"),
-              path("pfjet_mc"), path("hadw"),    path("gamjet"),            path("zeejet"),
-              path("zmmjet"),   required(in, "zllDirectory"), path("zjet"), path("etaWeights"),
-              required(in, "etaWeightsObject")};
-
-  const SettingsReader names =
-      r.child("names", {"multijet", "hadw", "gamjet", "zll", "zjet", "zjetTags", "zjetGens"});
-  s.names = {nameMap(names, "multijet"), nameMap(names, "hadw"),     nameMap(names, "gamjet"), nameMap(names, "zll"),
-             nameMap(names, "zjet"),     nameMap(names, "zjetTags"), nameMap(names, "zjetGens")};
-  s.paths = nameMap(r, "paths");
-  for (const char* key : {"pfjet", "pfjetRho", "incjet", "hadw", "multijet", "gamjetCounts", "gamjet", "gamjetFlavor",
-                          "zll", "zjet", "zjetProfile", "zjetFlavor"}) {
-    if (!s.paths.count(key)) throw JecSysError(where + ": paths needs '" + std::string(key) + "'");
+  for (const std::string& sample : s.samples) {
+    if (!s.products.count(sample)) throw JecSysError(where + ": no 'products' entry for " + sample);
   }
+
+  const SettingsReader in = r.child("inputs", {"multijet", "incjet", "pfjet_data", "pfjet_mc", "hadw", "gamjet",
+                                               "zeejet", "zmmjet", "zllDirectory", "incjetEra"});
+  for (const char* key : {"multijet", "incjet", "pfjet_data", "pfjet_mc", "hadw", "gamjet", "zeejet", "zmmjet"}) {
+    if (in.has(key) && !in.json().at(key).is_null()) s.inputs[key] = inputs.resolvePath(in.get<std::string>(key));
+  }
+  if (in.has("zllDirectory") && !in.json().at("zllDirectory").is_null()) {
+    s.zllDirectory = in.get<std::string>("zllDirectory");
+  }
+  if (in.has("incjetEra") && !in.json().at("incjetEra").is_null()) s.incjetEra = in.get<std::string>("incjetEra");
+
+  const SettingsReader names = r.child("names", {"multijet", "hadw", "gamjet", "zll"});
+  s.names = {nameMap(names, "multijet"), nameMap(names, "hadw"), nameMap(names, "gamjet"), nameMap(names, "zll")};
+  s.paths = nameMap(r, "paths");
   s.countsRebinX = r.get<std::map<std::string, int>>("countsRebinX");
   s.ratioFromDataMc = parseRules(r, "ratioFromDataMc", false);
-  s.zllMergePtMin = r.get<double>("zllMergePtMin");
+
+  const SettingsReader merge = r.child("zllMerge", {"weights", "ptMin"});
+  s.zllMergeWeights = graphTools::parseMergeWeights(merge.get<std::string>("weights"));
+  if (!merge.json().at("ptMin").is_null()) s.zllMergePtMin = merge.get<double>("ptMin");
+  s.writeOrig = r.get<bool>("writeOrig");
 
   const SettingsReader cleaning = r.child("cleaning", {"maxError", "minEvents", "minEventsSamples", "ptRanges"});
   s.maxError = cleaning.get<double>("maxError");
@@ -181,17 +194,18 @@ ReprocessSettings ReprocessSettings::parse(const nlohmann::json& json, const std
   s.ratioErrorsFromDataMc = stringSet(r, "ratioErrorsFromDataMc");
   s.multijetRatioWindow = r.get<double>("multijetRatioWindow");
 
-  const SettingsReader corrections = r.child(
-      "corrections", {"massFormula", "zmmMass", "zeeMass", "gamMass", "gamScale", "multijetRecoilScale"});
-  s.massFormula = corrections.get<std::string>("massFormula");
-  s.zmmMass = parseCorrection(corrections, "zmmMass");
-  s.zeeMass = parseCorrection(corrections, "zeeMass");
-  s.gamMass = parseCorrection(corrections, "gamMass");
-  s.gamScale = parseCorrection(corrections, "gamScale");
-  s.multijetRecoilScale = parseCorrection(corrections, "multijetRecoilScale");
+  const Json& corrections = r.get<Json>("corrections");
+  std::set<std::string> keys = {"order"};
+  for (auto it = corrections.begin(); it != corrections.end(); ++it) keys.insert(it.key());
+  const SettingsReader c(corrections, where + ".corrections", keys);
+  for (const std::string& key : c.get<std::vector<std::string>>("order")) {
+    if (!corrections.contains(key)) throw JecSysError(c.where() + ": no correction '" + key + "' (order)");
+    s.corrections.push_back(parseCorrection(c, key));
+  }
 
   const Json& snipe = r.get<Json>("snipe");
   for (auto it = snipe.begin(); it != snipe.end(); ++it) {
+    if (it.key().rfind('_', 0) == 0) continue;
     for (const auto& pair : it.value().get<std::vector<std::vector<double>>>()) {
       if (pair.size() != 2) throw JecSysError(where + ".snipe." + it.key() + ": entries are [centre, half width]");
       s.snipe[it.key()].emplace_back(pair[0], pair[1]);
@@ -217,63 +231,47 @@ ReprocessSettings ReprocessSettings::parse(const nlohmann::json& json, const std
   s.frame.maximum = frame.get<double>("maximum");
   s.frame.title = frame.get<std::string>("title");
 
-  const SettingsReader mass = r.child("massHistograms", {"etaBin", "zll", "zjet2D"});
-  s.massEtaBin = mass.get<std::string>("etaBin");
-  s.massZll = mass.get<std::map<std::string, std::string>>("zll");
-  s.massZjet2D = mass.get<std::map<std::string, std::vector<std::string>>>("zjet2D");
-  for (const char* tier : {"ratio", "data", "mc"}) {
-    if (!s.massZll.count(tier)) throw JecSysError(mass.where() + ": zll needs '" + std::string(tier) + "'");
-  }
-  for (const char* alpha : {"30", "100"}) {
-    if (!s.massZjet2D.count(alpha)) throw JecSysError(mass.where() + ": zjet2D needs '" + std::string(alpha) + "'");
-  }
-
   const SettingsReader jec =
-      r.child("jec", {"directory", "algorithm", "jetArea", "rho", "inversionRange", "inversion", "ptBins", "runcl",
-                      "correctors", "combined", "uncertainty", "histograms"});
-  s.jecDirectory = inputs.resolvePath(jec.get<std::string>("directory"));
+      r.child("jec", {"directory", "algorithm", "etaWeights", "etaWeightsObject", "etaWeightsFirstBin", "jetArea",
+                      "rho", "inversionRange", "inversion", "ptBins", "correctors", "combined", "combinedDp",
+                      "uncertainty", "histograms"});
+  s.jecDirectory = inputs.resolvePath(required(jec, "directory"));
   s.jecAlgorithm = jec.get<std::string>("algorithm");
+  s.etaWeights = inputs.resolvePath(required(jec, "etaWeights"));
+  s.etaWeightsObject = jec.get<std::string>("etaWeightsObject");
+  s.etaWeightsFirstBin = jec.get<int>("etaWeightsFirstBin");
+  if (s.etaWeightsFirstBin != 0 && s.etaWeightsFirstBin != 1) {
+    throw JecSysError(jec.where() + ": etaWeightsFirstBin must be 0 or 1");
+  }
   s.jetArea = jec.get<double>("jetArea");
-  const SettingsReader rho = jec.child("rho", {"average", "data", "mc"});
-  s.rhoAverage = rho.get<double>("average");
-  s.rhoData = rho.get<double>("data");
-  s.rhoMc = rho.get<double>("mc");
+  s.rhoAverage = jec.get<double>("rho");
   std::tie(s.inversionMin, s.inversionMax) = jec.range("inversionRange");
   s.inversion = jec.get<std::string>("inversion");
   if (s.inversion != "getx" && s.inversion != "memo" && s.inversion != "secant") {
     throw JecSysError(jec.where() + ": inversion must be getx, memo or secant");
   }
   s.ptBins = jec.get<std::vector<double>>("ptBins");
-  const SettingsReader runcl = jec.child("runcl", {"ptRef", "absEtaMax", "labels"});
-  s.runclPtRef = runcl.get<double>("ptRef");
-  s.runclAbsEtaMax = runcl.get<double>("absEtaMax");
-  s.runclLabels = runcl.get<std::vector<std::string>>("labels");
-  if (s.runclLabels.size() != 4) throw JecSysError(runcl.where() + ": labels needs 4 entries");
 
   const Json& correctors = jec.get<Json>("correctors");
   for (auto it = correctors.begin(); it != correctors.end(); ++it) {
+    if (it.key().rfind('_', 0) == 0) continue;
     if (it.value().is_null()) {
       throw JecSysError(jec.where() + ".correctors: '" + it.key() + "' is not set for this epoch (null)");
     }
     s.correctors[it.key()] = it.value().get<std::vector<std::string>>();
   }
-  for (const char* key : {"jec", "mcjec", "run1", "old", "l1flat", "l1rcdt", "l1pt", "l1mc", "l1rcmc", "l1dt", "l1c",
-                          "l1s", "l1rc", "l2c", "l2s", "rcdnom", "rcmnom", "rcdalt", "rcmalt", "l1dnomsf", "l1daltsf",
-                          "l1mnomsf", "l1dnom", "l1mnom", "l1dalt", "l1malt"}) {
+  for (const char* key : {"run1", "old", "l1flat", "l1pt", "l2c", "l2s"}) {
     if (!s.correctors.count(key)) throw JecSysError(jec.where() + ".correctors: '" + std::string(key) + "' is missing");
   }
-  if (jec.json().at("combined").is_null()) throw JecSysError(jec.where() + ": 'combined' is not set for this epoch (null)");
-  for (const Json& entry : jec.get<std::vector<Json>>("combined")) {
-    const SettingsReader c(entry, jec.where() + ".combined", {"lumi", "corrector"});
-    s.combined.push_back({c.get<std::vector<double>>("lumi"), c.get<std::vector<std::string>>("corrector")});
-  }
+  s.combined = parseCombined(jec, "combined");
+  if (s.combined.empty()) throw JecSysError(jec.where() + ": 'combined' is not set for this epoch");
+  s.combinedDp = parseCombined(jec, "combinedDp");
   const SettingsReader unc = jec.child("uncertainty", {"reference", "file", "sources"});
   const SettingsReader reference = unc.child("reference", {"file", "source"});
   s.uncertaintyReference = {reference.get<std::string>("file"), reference.get<std::string>("source")};
   s.uncertaintyFile = required(unc, "file");
   s.uncertaintySources = unc.get<std::map<std::string, std::string>>("sources");
-  for (const char* key : {"total", "ref", "pt", "hcal", "ecal", "glu", "uds", "cha", "bot", "zjt", "gjt", "qcd", "pu",
-                          "noflv"}) {
+  for (const char* key : {"total", "ref", "pt", "hcal", "ecal", "pu", "noflv"}) {
     if (!s.uncertaintySources.count(key)) {
       throw JecSysError(unc.where() + ".sources: '" + std::string(key) + "' is missing");
     }

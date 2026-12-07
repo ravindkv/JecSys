@@ -1,9 +1,11 @@
 #pragma once
-// The 9-parameter JES model of the DP_2021 global fit (was jesFit, njesFit==9):
+// The 9-parameter JES model of the DP-2021-033 global fits of UL16 and UL18 (was jesFit
+// with njesFit == 9 in globalFitL3Res.C):
 //   response(pt) = 1 + p0*0.01*ftd + p1*0.01*fp + p2*0.01*fhx + p3*0.01*fhh + p4*0.01*feh
 //                    + fragWeight*p5*0.01*fhw + p6*(fl1-1)
 //                    + p7*0.01*trkDataMcWeight*(ftd-ftm) + p8*(1-f1q3)
-// All numbers are in config/JesModel9.json.
+// A parameter with "active": false keeps its place in the fit (and its penalty) but its
+// term is left out (UL18: p8, useP8MB80fit = false). All numbers are in config/JesModel9.json.
 #include <array>
 #include <optional>
 #include <string>
@@ -27,6 +29,7 @@ class JesModel9 : public PhysicsModel {
 
  private:
   std::vector<FitParameter> parameters_;
+  std::array<bool, kNPar> active_{};
   double fragWeight_ = 0;
   double trkDataMcWeight_ = 0;
   ShapeFunction ftd_, ftm_, fp_, fhx_, fhh_, feh_, fhw_, fl1_, f1q3_;

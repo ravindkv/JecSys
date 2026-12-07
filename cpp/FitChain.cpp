@@ -3,6 +3,7 @@
 #include <iostream>
 
 #include "ConfigFile.h"
+#include "DpFigure.h"
 #include "JecSysError.h"
 #include "MakeCard.h"
 #include "Workspace.h"
@@ -22,14 +23,18 @@ Datacard makeCard(const Inputs& inputs, const std::string& epochName, const std:
 }
 
 void makeWorkspace(const Inputs& inputs, const std::string& cardPath, const std::string& workspacePath,
-                   const std::string& modelName, const std::string& configDir) {
+                   const std::string& requestedModel, const std::string& configDir) {
   const Datacard card = Datacard::read(cardPath);
 
-  // Era of the card's epoch, if it is a single known epoch.
+  // Era and default model of the card's epoch, if it is a single known epoch.
   std::string era;
+  std::string modelName = requestedModel;
   try {
-    era = inputs.epoch(card.epoch).era;
+    const Epoch& epoch = inputs.epoch(card.epoch);
+    era = epoch.era;
+    if (modelName.empty()) modelName = epoch.physicsModel;
   } catch (const JecSysError&) {
+    if (modelName.empty()) modelName = "JesModel9";
     std::cout << "  note: '" << card.epoch << "' is not an epoch of the registry; using the default "
               << "settings of " << modelName << "\n";
   }
@@ -44,6 +49,15 @@ void makeWorkspace(const Inputs& inputs, const std::string& cardPath, const std:
 
 void fit(const std::string& workspacePath, const FitOptions& options) {
   runFitMethod(Workspace::read(workspacePath), options);
+}
+
+std::vector<std::string> dpFigures(const Inputs& inputs, const std::string& epochName, const std::string& fitFile,
+                                   const std::string& outDir, const std::string& configDir) {
+  const Epoch& epoch = inputs.epoch(epochName);
+  const ConfigFile file(configDir + "/DpFigure.json");
+  const DpFigure figure(DpFigureConfig::fromJson(file.resolve(epoch.era, epoch.name), file.path() + " (" + epoch.name + ")"),
+                        inputs);
+  return figure.run(epoch, fitFile, outDir);
 }
 
 }  // namespace fitChain

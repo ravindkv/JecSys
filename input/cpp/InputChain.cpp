@@ -5,11 +5,11 @@
 #include <ctime>
 #include <filesystem>
 
-#include "GlobalFitRenormPF.h"
 #include "GlobalFitSyst.h"
 #include "JecSysError.h"
 #include "Reprocess.h"
 #include "SoftRad.h"
+#include "SoftRadAlpha.h"
 #include "TH1.h"
 #include "TROOT.h"
 #include "TextTools.h"
@@ -25,14 +25,14 @@ std::unique_ptr<InputStep> makeStep(const std::string& step, const nlohmann::jso
     noArguments();
     return std::make_unique<Reprocess>(inputs, epoch, options.jecInversion);
   }
+  if (step == "softRadAlpha") {
+    noArguments();
+    return std::make_unique<SoftRadAlpha>(epoch, options.verbose);
+  }
   if (step == "softRad") return std::make_unique<SoftRad>(epoch, arguments, options.verbose);
   if (step == "globalFitSyst") {
     noArguments();
-    return std::make_unique<GlobalFitSyst>(inputs, epoch);
-  }
-  if (step == "globalFitRenormPF") {
-    noArguments();
-    return std::make_unique<GlobalFitRenormPF>(epoch);
+    return std::make_unique<GlobalFitSyst>(epoch);
   }
   throw JecSysError(where + ": unknown step '" + step + "'");
 }
@@ -40,7 +40,7 @@ std::unique_ptr<InputStep> makeStep(const std::string& step, const nlohmann::jso
 }  // namespace
 
 const std::set<std::string>& InputChain::knownSteps() {
-  static const std::set<std::string> steps = {"reprocess", "softRad", "globalFitSyst", "globalFitRenormPF"};
+  static const std::set<std::string> steps = {"reprocess", "softRadAlpha", "softRad", "globalFitSyst"};
   return steps;
 }
 

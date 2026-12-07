@@ -1,76 +1,52 @@
 {
-  "_doc": "Reprocess (was reprocess.C): merges the inputs of the analysis groups into the pre-fit file ('forfit' of config/Inputs.json). Part 1 reads, cleans and corrects one graph per (tier, eta bin, type, sample, alpha) and writes it to <tier>/eta<..>/<type>_<sample>_a<alpha> (uncleaned copy in orig/). Part 2 writes the Z mass histograms. Part 3 writes the JEC reference bands and L1 systematics to ratio/eta<..>/. Supported: the epochs of config/Inputs.json at corLevel L1L2L3Res. Dropped from reprocess.C (dead for these epochs): Run2Test, 2017H, the sub-IOVs, corLevel L1L2Res/L1L2, dijet inputs, multijetMode leading/recoil, zjetMode jetpt/ptave, the unused h2eta input (toDo D4), the fitted (useFixedFit=false) mass corrections, the mass-correction uncertainties (correctUncert=false), the PS-weight variants (all empty), and the JEC that is computed but overwritten for every supported epoch.",
+  "_doc": "Reprocess (was reprocess.C of the UL16, UL17 and UL18 parts of DP-2021-033, ../jecsysdp2021033): merges the inputs of the analysis groups into the pre-fit file ('forfit' of config/Inputs.json). Part 1 reads, cleans and corrects one graph per (tier, eta bin, type, sample, alpha) and writes it to <tier>/eta<..>/<type>_<sample>_a<alpha> (uncleaned copy in orig/ if writeOrig). Part 2 writes the JEC reference bands to ratio/eta<..>/. The inputs, cuts and corrections are those of ../jecsysdp2021033/docs/slide/jecsysdp2021033.tex (Part I and II); the paths start with the root {dp} of config/Inputs.json. Not ported (no fit or DP figure reads them): the dijet response (UL17, UL18), the jme_bplusZ zjet sample and its flavour samples, |eta|<2.5 (UL16), the Z mass histograms, hruncl and the L1 systematics (hl1*, hrc*, hsys*), the flavour JEC bands.",
 
   "default": {
     "verbose": true,
     "_verboseNote": "print removed points and the JEC files that are read, as reprocess.C (rp_debug)",
 
     "tiers": ["mc", "data", "ratio"],
-    "etaBins": [[0, 1.305], [0, 2.5]],
-    "types": ["counts", "crecoil", "mpfchs1", "ptchs", "chf", "nef", "nhf", "cef", "muf", "puf",
-              "mpf1", "mpfn", "mpfu", "rho", "rjet", "gjet"],
+    "etaBins": [[0, 1.305]],
+    "types": ["counts", "crecoil", "mpfchs1", "ptchs", "chf", "nef", "nhf", "cef", "muf"],
     "alphas": [0.10, 0.15, 0.20, 0.30, 0.50, 1.00],
     "fractions": ["chf", "nef", "nhf", "cef", "muf", "puf"],
     "mpfComponents": ["mpf1", "mpfn", "mpfu", "rho"],
     "_orderNote": "tiers, eta bins, types and samples are processed in this order: data and mc before ratio, counts before the graphs they clean, zeejet/zmmjet before zlljet.",
 
-    "samples": ["incjet", "multijet", "gamjet", "zeejet", "zmmjet", "zlljet", "zjet", "hadw", "pfjet",
-                "@zjetFlavor", "@zjetFlavorMc", "@gamjetFlavor", "@gamjetFlavorMc"],
-    "flavorSets": {
-      "_note": "@zjetFlavor = z + tag letter (zi, zb, ...), @zjetFlavorMc = z + tag + generator letter (zii, zib, ..., MC only); the same with g for gamma+jet. Their parent sample is zjet or gamjet.",
-      "zjet":   { "prefix": "z", "letters": ["i", "b", "c", "q", "g", "n"] },
-      "gamjet": { "prefix": "g", "letters": ["i", "b", "c", "q", "g", "n"] }
-    },
+    "samples": ["incjet", "multijet", "gamjet", "zeejet", "zmmjet", "zlljet", "hadw", "pfjet"],
 
     "products": {
       "_note": "which (tier, eta bin, type, alpha) exist for each sample; all others are skipped. Was the chain of 'continue' conditions in reprocess.C.",
-      "incjet":   { "tiers": ["mc", "data", "ratio"], "etaBins": [0], "types": ["mpfchs1", "ptchs"], "alphas": [1.00] },
-      "multijet": { "tiers": ["mc", "data", "ratio"], "etaBins": [0], "types": ["counts", "crecoil", "mpfchs1", "ptchs", "mpf1", "mpfn", "mpfu"], "alphas": [0.15, 0.20, 0.30] },
-      "gamjet":   { "tiers": ["mc", "data", "ratio"], "etaBins": [0], "types": ["counts", "mpfchs1", "ptchs", "mpf1", "mpfn", "mpfu"], "alphas": [0.10, 0.15, 0.20, 0.30, 0.50, 1.00] },
-      "zeejet":   { "tiers": ["mc", "data", "ratio"], "etaBins": [0], "types": ["counts", "mpfchs1", "ptchs", "chf", "nef", "nhf", "cef", "muf", "mpf1", "mpfn", "mpfu", "rho"], "alphas": [0.10, 0.15, 0.20, 0.30, 0.50, 1.00] },
-      "zmmjet":   { "tiers": ["mc", "data", "ratio"], "etaBins": [0], "types": ["counts", "mpfchs1", "ptchs", "chf", "nef", "nhf", "cef", "muf", "mpf1", "mpfn", "mpfu", "rho"], "alphas": [0.10, 0.15, 0.20, 0.30, 0.50, 1.00] },
-      "zlljet":   { "tiers": ["mc", "data", "ratio"], "etaBins": [0], "types": ["mpfchs1", "ptchs", "chf", "nef", "nhf", "cef", "muf", "mpf1", "mpfn", "mpfu", "rho"], "alphas": [0.10, 0.15, 0.20, 0.30, 0.50, 1.00] },
-      "zjet":     { "tiers": ["mc", "data", "ratio"], "etaBins": [0, 1], "types": ["counts", "mpfchs1", "ptchs", "chf", "nef", "nhf", "cef", "muf", "mpf1", "mpfn", "mpfu", "rho"], "alphas": [0.10, 0.15, 0.20, 0.30, 0.50, 1.00] },
-      "hadw":     { "tiers": ["mc", "data", "ratio"], "etaBins": [0], "types": ["counts", "mpfchs1", "ptchs", "rho"], "alphas": [0.30] },
-      "pfjet":    { "tiers": ["mc", "data", "ratio"], "etaBins": [0], "types": ["chf", "nef", "nhf", "cef", "muf", "puf", "rho"], "alphas": [0.30] },
-      "zjetFlavor":     { "tiers": ["mc", "data", "ratio"], "etaBins": [0, 1], "types": ["counts", "mpfchs1", "ptchs", "mpf1", "mpfn", "mpfu"], "alphas": [1.00] },
-      "zjetFlavorMc":   { "tiers": ["mc"], "etaBins": [0, 1], "types": ["counts", "mpfchs1", "ptchs", "mpf1", "mpfn", "mpfu"], "alphas": [1.00] },
-      "gamjetFlavor":   { "tiers": ["mc", "data", "ratio"], "etaBins": [0], "types": ["counts", "mpfchs1", "ptchs", "mpf1", "mpfn", "mpfu", "rjet", "gjet"], "alphas": [1.00] },
-      "gamjetFlavorMc": { "tiers": ["mc"], "etaBins": [0], "types": ["counts", "mpfchs1", "ptchs", "mpf1", "mpfn", "mpfu", "rjet", "gjet"], "alphas": [1.00] }
+      "incjet":   { "tiers": ["mc", "data", "ratio"], "etaBins": [0], "types": ["mpfchs1", "ptchs"], "alphas": [0.30] },
+      "multijet": { "tiers": ["mc", "data", "ratio"], "etaBins": [0], "types": ["crecoil", "mpfchs1", "ptchs"], "alphas": [0.15, 0.20, 0.30] },
+      "gamjet":   { "tiers": ["mc", "data", "ratio"], "etaBins": [0], "types": ["counts", "mpfchs1", "ptchs"], "alphas": [0.10, 0.15, 0.20, 0.30] },
+      "zeejet":   { "tiers": ["mc", "data", "ratio"], "etaBins": [0], "types": ["counts", "mpfchs1", "ptchs", "chf", "nef", "nhf", "cef", "muf"], "alphas": [0.10, 0.15, 0.20, 0.30, 0.50, 1.00] },
+      "zmmjet":   { "tiers": ["mc", "data", "ratio"], "etaBins": [0], "types": ["counts", "mpfchs1", "ptchs", "chf", "nef", "nhf", "cef", "muf"], "alphas": [0.10, 0.15, 0.20, 0.30, 0.50, 1.00] },
+      "zlljet":   { "tiers": ["mc", "data", "ratio"], "etaBins": [0], "types": ["mpfchs1", "ptchs", "chf", "nef", "nhf", "cef", "muf"], "alphas": [0.10, 0.15, 0.20, 0.30, 0.50, 1.00] },
+      "hadw":     { "tiers": ["mc", "data", "ratio"], "etaBins": [0], "types": ["counts", "mpfchs1", "ptchs"], "alphas": [0.30] },
+      "pfjet":    { "tiers": ["mc", "data", "ratio"], "etaBins": [0], "types": ["chf", "nef", "nhf", "cef", "muf"], "alphas": [0.30] }
     },
 
     "inputs": {
-      "_note": "external input files; paths start with a root of config/Inputs.json ({prefit}, {protolab}). null = set per era/epoch. zeejet/zmmjet: the file and the run directory inside it.",
-      "multijet": null,
-      "incjet": "{prefit}/DP2021033/drawDeltaJEC_Run2_vsUL5X.root",
-      "incjetEra": null,
-      "pfjet_data": null,
-      "pfjet_mc": null,
-      "hadw": null,
-      "gamjet": null,
-      "zeejet": null,
-      "zmmjet": null,
-      "zllDirectory": null,
-      "zjet": null,
-      "etaWeights": "{prefit}/DP2021033/P8_dijet_45M_TH2D_correct_weighting.root",
-      "etaWeightsObject": "pTjet_etajet"
+      "_note": "external input files; paths start with a root of config/Inputs.json ({dp}). null = not used by the epoch (an error if a sample of the epoch needs it). zeejet/zmmjet: the file and the run directory inside it (zllDirectory).",
+      "multijet": null, "incjet": null, "incjetEra": null, "pfjet_data": null, "pfjet_mc": null, "hadw": null,
+      "gamjet": null, "zeejet": null, "zmmjet": null, "zllDirectory": null
     },
 
     "names": {
-      "_note": "object names inside the input files (was the map 'rename'). multijet keys are <tier><type>; 'ratio' tiers point to data where the input has no ratio (zjet, multijet: patched later).",
+      "_note": "object names inside the input files (was the map 'rename'). multijet keys are <tier><type>; the 'ratio' tier reads the data graph, which only supplies the point list of the recomputed ratio.",
       "multijet": {
         "ratio": "Data", "data": "Data", "mc": "MC",
-        "ratiocrecoil": "CRecoil_ptave_L1L2L3Res", "datacrecoil": "CRecoil_ptave_L1L2L3Res", "mccrecoil": "CRecoil_ptave_MG",
-        "ratiompfchs1": "MPF_ptave_L1L2L3Res", "ratioptchs": "MJB_ptave_L1L2L3Res",
-        "datampfchs1": "MPF_ptave_L1L2L3Res", "dataptchs": "MJB_ptave_L1L2L3Res",
-        "mcmpfchs1": "MPF_ptave_MG", "mcptchs": "MJB_ptave_MG",
-        "ratiocounts": "h2_MPF0_ptave_L1L2L3Res", "datacounts": "h2_MPF0_ptave_L1L2L3Res", "mccounts": "h2_MPF0_ptave_MG",
-        "ratiompf1": "MPF1_ptave_L1L2L3Res", "ratiompfn": "MPFn_ptave_L1L2L3Res", "ratiompfu": "MPFu_ptave_L1L2L3Res",
-        "datampf1": "MPF1_ptave_L1L2L3Res", "datampfn": "MPFn_ptave_L1L2L3Res", "datampfu": "MPFu_ptave_L1L2L3Res",
-        "mcmpf1": "MPF1_ptave_MG", "mcmpfn": "MPFn_ptave_MG", "mcmpfu": "MPFu_ptave_MG",
+        "ratiocrecoil": null, "datacrecoil": null, "mccrecoil": null,
+        "ratiompfchs1": null, "datampfchs1": null, "mcmpfchs1": null,
+        "ratioptchs": null, "dataptchs": null, "mcptchs": null,
+        "ratiocounts": null, "datacounts": null, "mccounts": null,
+        "ratiompf1": null, "datampf1": null, "mcmpf1": null,
+        "ratiompfn": null, "datampfn": null, "mcmpfn": null,
+        "ratiompfu": null, "datampfu": null, "mcmpfu": null,
         "ratiorho": null, "datarho": null, "mcrho": null
       },
-      "hadw": { "mpfchs1": "mass_ptave", "ptchs": "mass_ptboth", "counts": "nevents_ptave", "rho": "rho_ptave" },
+      "hadw": { "mpfchs1": "mass_ptave", "ptchs": "mass_ptboth", "counts": "nevents_ptave" },
       "gamjet": {
         "ratio": "", "data": "_DATA", "mc": "_MC",
         "mpfchs1": "resp_MPFchs", "ptchs": "resp_PtBalchs", "counts": "RawNEvents_data_vs_pt",
@@ -78,109 +54,78 @@
       },
       "zll": {
         "ratio": "Ratio", "data": "Data", "mc": "MC",
-        "mpfchs1": "MPF_CHS", "ptchs": "MPF-leading-jet_CHS", "counts": "RawNEvents_CHS",
+        "mpfchs1": "MPF_CHS", "ptchs": "PtBal_CHS", "counts": "RawNEvents_CHS",
         "chf": "PFjetCHF_CHS", "nef": "PFjetPF_CHS", "nhf": "PFjetNHF_CHS", "cef": "PFjetEF_CHS", "muf": "PFjetMF_CHS",
         "mpf1": "MPF-leading-jet_CHS", "mpfn": "MPF-subleading-jets_CHS", "mpfu": "MPF-unclustered_CHS", "rho": "Rho_CHS"
-      },
-      "zjet": {
-        "ratio": "data", "data": "data", "mc": "mc",
-        "mpfchs1": "mpfchs", "ptchs": "mpfjet1", "counts": "statistics_mpfchs",
-        "chf": "chHEF", "nef": "neEmEF", "nhf": "neHEF", "cef": "chEmEF", "muf": "muEF",
-        "mpf1": "mpfjet1", "mpfn": "mpfjetn", "mpfu": "mpfuncl", "rho": "rho"
-      },
-      "zjetTags": { "i": "", "b": "_btagdeepbtight", "c": "_btagdeepctight", "q": "_quarktag", "g": "_gluontag", "n": "_notag" },
-      "zjetGens": { "i": "", "b": "_genb", "c": "_genc", "q": "_genuds", "g": "_geng", "n": "_unclassified" },
-      "_zjetGensNote": "the generator suffix is used for the MC sets with two letters (zib -> tag i, generator b); the one-letter sets have none."
+      }
     },
 
     "paths": {
       "_note": "object paths inside the input files (name templates, textTools::formatTemplate: Python str.format syntax). alpha100 = 100*alpha, eta1x10 = 10*eta1, eta1x1001 = 10.01*eta1 (as in reprocess.C).",
       "pfjet":         "Standard/Eta_{eta1:02.1f}-{eta2:02.1f}/p{type}tp",
-      "pfjetRho":      "Standard/Eta_{eta1:02.1f}-{eta2:02.1f}/p{type}",
-      "incjet":        "jet_Run{incjetEra}_fwd",
-      "hadw":          "{tier}_{name}_{sample}_fitprob001_L1L2L3",
+      "incjet":        null,
+      "hadw":          null,
       "multijet":      "{tierName}/Pt{alpha100:1.0f}/{name}",
       "gamjetCounts":  "{mpfName}{tierSuffix}_a{alpha100:1.0f}_eta{eta1x10:02.0f}_{eta2x10:02.0f}_{name}",
       "gamjet":        "{name}{tierSuffix}_a{alpha100:1.0f}_eta{eta1x10:02.0f}_{eta2x10:02.0f}",
-      "gamjetFlavor":  "flavor/{type}_{sample}_{tier}",
-      "zll":           "{tierName}_{name}_a{alpha100:1.0f}_eta_{eta1x1001:02.0f}_{eta2x1001:02.0f}_{corLevel}",
-      "zjet":          "{tierName}/eta_{eta1x10:02.0f}_{eta2x10:02.0f}/{name}_zmmjet_a{alpha100:1.0f}",
-      "zjetProfile":   "{tierName}/eta_{eta1x10:02.0f}_{eta2x10:02.0f}/h_Zpt_{name}_alpha{alpha100:1.0f}",
-      "zjetFlavor":    "{tierName}/eta_{eta1x10:02.0f}_{eta2x10:02.0f}{gen}/{name}_zmmjet{tag}_a{alpha100:1.0f}"
+      "zll":           "{tierName}_{name}_a{alpha100:1.0f}_eta_{eta1x1001:02.0f}_{eta2x1001:02.0f}_{corLevel}"
     },
 
-    "countsRebinX": { "multijet": 2, "_note": "2D event-count histograms are rebinned in x and projected; as in reprocess.C the ratio tier re-reads the (already rebinned) data histogram" },
+    "countsRebinX": { "_note": "2D event-count histograms of these samples are rebinned in x and projected" },
 
     "ratioFromDataMc": [
       { "samples": ["pfjet"], "op": "diff" },
-      { "samples": ["zjet"], "parents": ["zjet"], "types": ["mpfchs1", "ptchs"], "op": "ratio" },
-      { "samples": ["gamjet"], "types": ["mpf1"], "op": "ratio" },
-      { "samples": ["gamjet"], "types": ["mpfn", "mpfu", "rho"], "op": "diff" },
-      { "parents": ["gamjet"], "types": ["mpf1", "mpfchs1"], "op": "ratio" },
-      { "parents": ["gamjet"], "types": ["mpfn", "mpfu", "rho"], "op": "diff" },
-      { "samples": ["zjet", "zeejet", "zmmjet", "zlljet"], "types": ["chf", "nef", "nhf", "cef", "muf", "puf"], "op": "diff" }
+      { "samples": ["zeejet", "zmmjet", "zlljet"], "types": ["chf", "nef", "nhf", "cef", "muf", "puf"], "op": "diff" }
     ],
     "_ratioFromDataMcNote": "ratio-tier graphs built from the data and MC graphs (first matching rule): ratio = data/MC, diff = data-MC",
 
-    "zllMergePtMin": 15.0,
-    "_zllMergeNote": "zlljet = inverse-variance merge of zeejet and zmmjet, points below this pT dropped (was fzllptmin)",
+    "zllMerge": { "weights": "sigma", "ptMin": null,
+                  "_note": "zlljet = merge of zeejet and zmmjet (graphTools::mergeGraphs): weights inverseVariance (UL16) or sigma (UL17, UL18); points below ptMin dropped (null: none)" },
+
+    "writeOrig": true,
+    "_writeOrigNote": "also write the uncleaned graphs to <tier>/eta<..>/orig/ (not in UL17)",
 
     "cleaning": {
       "maxError": 0.2,
-      "_maxErrorNote": "points with an uncertainty above this are dropped (not for the MC flavour sets)",
+      "_maxErrorNote": "points with an uncertainty above this are dropped",
       "minEvents": 20.0,
-      "minEventsSamples": ["zmmjet", "zeejet", "gamjet", "zjet"],
+      "minEventsSamples": ["zmmjet", "zeejet", "gamjet"],
       "_minEventsNote": "points with fewer events (counts histogram; for the ratio: data or MC) are dropped",
-      "ptRanges": [
-        { "samples": ["gamjet"], "parents": ["gamjet"], "types": ["mpfchs1", "mpf1", "mpfn", "mpfu", "rho"], "range": [230, 1100], "_was": "fpmpfptmin/max (DP_2021)" },
-        { "samples": ["gamjet"], "parents": ["gamjet"], "types": ["ptchs"], "range": [300, 550], "_was": "fpbalptmin/max (DP_2021)" },
-        { "samples": ["pfjet"], "range": [15, 2116], "_was": "fpfjetptmin/max" },
-        { "samples": ["incjet"], "range": [21, 2116], "_was": "fincjetptmin/max" },
-        { "samples": ["hadw"], "types": ["mpfchs1"], "range": [70, 175], "_was": "fhadwptamin/max (L1L2L3Res)" },
-        { "samples": ["hadw"], "types": ["ptchs"], "range": [70, 80], "_was": "fhadwptbmin/max (L1L2L3Res)" },
-        { "samples": ["multijet"], "range": [800, 2116], "_was": "fmultijetptmin/max (UL)" },
-        { "samples": ["multijet"], "types": ["ptchs"], "range": [114, 2116], "_was": "fmultijetmjbptmin/max" },
-        { "samples": ["multijet"], "types": ["mpfchs1"], "range": [114, null], "_was": "fmultijetmpfptmin" },
-        { "samples": ["zeejet"], "range": [15, 800], "_was": "fzeeptmin/max" },
-        { "samples": ["zmmjet"], "range": [15, 800], "_was": "fzmmptmin/max" },
-        { "samples": ["zjet"], "range": [28, 250], "_was": "fzptmin/max" },
-        { "parents": ["zjet"], "range": [28, 300], "_was": "fzptmin, fzbptmax" },
-        { "samples": ["zmmjet", "zeejet"], "types": ["mpfchs1"], "range": [15, 800], "_was": "fzllmpfptmin/max" },
-        { "samples": ["zjet"], "types": ["mpfchs1"], "range": [15, 800], "_was": "fzmpfptmin/max" },
-        { "samples": ["zmmjet", "zeejet"], "types": ["ptchs"], "range": [15, 800], "_was": "fzllbalptmin/max" },
-        { "samples": ["zjet"], "types": ["ptchs"], "range": [15, 800], "_was": "fzbalptmin/max" },
-        { "samples": ["zmmjet", "zeejet"], "types": ["chf", "nef", "nhf", "cef", "muf", "puf"], "range": [15, 230], "_was": "fzllpfzptmin/max" },
-        { "samples": ["zjet"], "types": ["chf", "nef", "nhf", "cef", "muf", "puf"], "range": [15, 230], "_was": "fzpfzptmin/max" }
-      ],
-      "_ptRangesNote": "a point is dropped if it is outside the range of any matching rule (null = no limit)"
+      "ptRanges": [],
+      "_ptRangesNote": "a point is dropped if it is outside the range of any matching rule (null = no limit); set per era"
     },
 
-    "hadwRatioErrorScale": { "mpfchs1": 2.0, "ptchs": 1.4142135623730951 },
-    "_hadwNote": "ratio uncertainties of hadW are scaled by these factors (2 and sqrt(2)); not for UL16",
+    "hadwRatioErrorScale": { "mpfchs1": null, "ptchs": null },
+    "_hadwNote": "ratio uncertainties of hadW are scaled by these factors (UL18: 2 and sqrt(2))",
     "ratioErrorsFromDataMc": ["zeejet", "zmmjet"],
-    "_ratioErrorsNote": "the ratio uncertainty of these samples is recomputed from the data and MC graphs",
+    "_ratioErrorsNote": "ratio-tier uncertainties of these samples are replaced by those of data and MC in quadrature",
     "multijetRatioWindow": 0.05,
-    "_multijetRatioNote": "the multijet ratio is recomputed from data and MC points within this relative pT window",
+    "_multijetRatioNote": "the multijet ratio (and recoil fraction crecoil) is recomputed from the data and MC graphs, pairing points within this relative pT window",
 
     "corrections": {
-      "_note": "applied in this order after the cleaning; y -> y*f(ptFactor*pT) for the mass corrections, y -> y*value for gamScale, y -> y/f(pT)*scale for multijetRecoilScale. notRatioTypes: types left alone in the ratio tier (DP_2021, toDo A2).",
-      "massFormula": "[0]+[1]*log(0.01*x)+[2]*pow(log(0.01*x),2)",
-      "zmmMass": { "apply": true, "sample": "zmmjet", "tiers": ["data", "ratio"], "types": ["mpfchs1", "mpf1", "ptchs"], "notRatioTypes": [],
-                   "ptFactor": 1, "parameters": null, "range": [15, 800] },
-      "zeeMass": { "apply": true, "sample": "zeejet", "tiers": ["data", "ratio"], "types": ["mpfchs1", "mpf1", "ptchs"], "notRatioTypes": [],
-                   "ptFactor": 1, "parameters": null, "range": [15, 800] },
-      "gamMass": { "apply": true, "sample": "gamjet", "tiers": ["data", "ratio"], "types": ["mpfchs1", "ptchs", "mpf1"], "notRatioTypes": ["mpf1"],
-                   "ptFactor": 2, "parameters": null, "range": [230, 1100], "_note": "evaluated at pT(Z) = 2 pT(gamma)" },
-      "gamScale": { "apply": false, "sample": "gamjet", "tiers": ["data", "ratio"], "types": ["mpfchs1", "ptchs", "mpf1", "mpfn", "mpfu"], "notRatioTypes": ["mpf1"],
-                    "value": 1.0 },
-      "multijetRecoilScale": { "apply": true, "sample": "multijet", "tiers": ["data"], "types": ["mpfchs1", "ptchs", "mpf1"], "notRatioTypes": [],
-                               "formula": "[p0]+[p1]*pow(x,[p2])", "range": [114, 2500], "parameters": [1.002, 99.07, -1.97], "scale": 1.0,
-                               "_note": "recoil JES relative to the leading jet (DP_2021); the ratio is recomputed from data and MC, so it follows" }
+      "_note": "applied in this order after the cleaning (corrections scale y only): multiply y*f(ptFactor*pT), scale y*value, divide y/f(pT)*value, jerHybrid y/(1+0.01*f(pT)). types: absent = all types; notRatioTypes: types left alone in the ratio tier.",
+      "order": ["zmmMass", "zeeMass", "gamMass", "gamScale", "multijetJerHybrid", "multijetRecoilScale"],
+      "zmmMass": { "op": "multiply", "apply": true, "sample": "zmmjet", "tiers": ["data", "ratio"], "types": null, "notRatioTypes": [],
+                   "formula": "[0]+[1]*log(0.01*x)+[2]*pow(log(0.01*x),2)", "range": [15, 800], "parameters": null,
+                   "_note": "f1mzmm (muon scale, constant per year)" },
+      "zeeMass": { "op": "multiply", "apply": true, "sample": "zeejet", "tiers": ["data", "ratio"], "types": null, "notRatioTypes": [],
+                   "formula": "[0]+[1]*log(0.01*x)+[2]*pow(log(0.01*x),2)", "range": [15, 800], "parameters": null,
+                   "_note": "f1mzee (electron scale)" },
+      "gamMass": { "op": "multiply", "apply": true, "sample": "gamjet", "tiers": ["data", "ratio"], "types": null, "notRatioTypes": [], "ptFactor": 2,
+                   "formula": "[0]+[1]*log(0.01*x)+[2]*pow(log(0.01*x),2)", "range": [15, 800], "parameters": null,
+                   "_note": "f1mgam = f1mzee evaluated at pT(Z) = 2 pT(gamma)" },
+      "gamScale": { "op": "scale", "apply": true, "sample": "gamjet", "tiers": ["data", "ratio"], "value": 1.01 },
+      "multijetJerHybrid": { "op": "jerHybrid", "apply": false, "sample": "multijet", "tiers": ["data", "ratio"],
+                             "formula": "[p0]*pow(x,2)+[p1]", "range": [30, 3000], "parameters": [0, 0],
+                             "_note": "f2: MJB(leading) / JER-hybrid - 1 (%); UL17 (multijetMode leading). The ratio is recomputed from the corrected data and corrected again, so it gets k^2 (as coded)." },
+      "multijetRecoilScale": { "op": "divide", "apply": false, "sample": "multijet", "tiers": ["data"], "types": ["mpfchs1", "ptchs", "mpf1"],
+                               "formula": "[p0]+[p1]*pow(x,[p2])", "range": [114, 2500], "parameters": [1.001, 8.262, -1.315], "value": 1.0,
+                               "_note": "f1mjb, UL16: recoil JES relative to the leading jet; the ratio is recomputed from data and MC, so it follows" }
     },
 
     "snipe": {
-      "multijet": [], "incjet": [],
-      "_note": "points with |pT - centre| < half width are dropped: lists of [centre, half width]"
+      "_note": "points with |pT - centre| < half width are dropped, after the corrections, in all tiers and types: lists of [centre, half width]",
+      "multijet": [], "incjet": [], "zlljet": []
     },
 
     "style": {
@@ -192,10 +137,8 @@
         "hadw":        { "mpfchs1": "kFullCircle", "ptchs": "kOpenCircle" },
         "multijet":    { "mpfchs1": "kFullTriangleUp", "ptchs": "kOpenTriangleUp", "mpf1": "kFullTriangleUp", "mpfn": "kFullTriangleUp", "mpfu": "kFullTriangleDown", "rho": "kFullTriangleDown" },
         "multijet_mc": { "mpf1": "kOpenTriangleUp", "mpfn": "kOpenTriangleUp", "mpfu": "kOpenTriangleDown", "rho": "kOpenTriangleDown" },
-        "gamjet":      { "mpfchs1": "kFullSquare", "ptchs": "kOpenSquare", "mpf1": "kFullTriangleUp", "mpfn": "kFullTriangleUp", "mpfu": "kFullTriangleDown", "rho": "kFullTriangleDown",
-                         "chf": "kFullCircle", "nhf": "kFullDiamond", "nef": "kFullSquare", "cef": "kFullDiamond", "muf": "kFullDiamond" },
-        "gamjet_mc":   { "mpf1": "kOpenTriangleUp", "mpfn": "kOpenTriangleUp", "mpfu": "kOpenTriangleDown", "rho": "kOpenTriangleDown",
-                         "chf": "kOpenCircle", "nhf": "kOpenDiamond", "nef": "kOpenSquare", "cef": "kOpenDiamond", "muf": "kOpenDiamond" },
+        "gamjet":      { "mpfchs1": "kFullSquare", "ptchs": "kOpenSquare", "mpf1": "kFullTriangleUp", "mpfn": "kFullTriangleUp", "mpfu": "kFullTriangleDown", "rho": "kFullTriangleDown" },
+        "gamjet_mc":   { "mpf1": "kOpenTriangleUp", "mpfn": "kOpenTriangleUp", "mpfu": "kOpenTriangleDown", "rho": "kOpenTriangleDown" },
         "zeejet":      { "mpfchs1": "kFullCircle", "ptchs": "kOpenCircle", "mpf1": "kFullTriangleUp", "mpfn": "kFullTriangleUp", "mpfu": "kFullTriangleDown", "rho": "kFullTriangleDown" },
         "zeejet_mc":   { "mpf1": "kOpenTriangleUp", "mpfn": "kOpenTriangleUp", "mpfu": "kOpenTriangleDown", "rho": "kOpenTriangleDown" },
         "zmmjet":      { "mpfchs1": "kFullStar", "ptchs": "kOpenStar", "mpf1": "kFullTriangleUp", "mpfn": "kFullTriangleUp", "mpfu": "kFullTriangleDown", "rho": "kFullTriangleDown" },
@@ -203,96 +146,63 @@
         "zlljet":      { "mpfchs1": "kFullDiamond", "ptchs": "kOpenDiamond", "mpf1": "kFullTriangleUp", "mpfn": "kFullTriangleUp", "mpfu": "kFullTriangleDown", "rho": "kFullTriangleDown",
                          "chf": "kFullCircle", "nhf": "kFullDiamond", "nef": "kFullSquare", "cef": "kFullDiamond", "muf": "kFullDiamond" },
         "zlljet_mc":   { "mpf1": "kOpenTriangleUp", "mpfn": "kOpenTriangleUp", "mpfu": "kOpenTriangleDown", "rho": "kOpenTriangleDown",
-                         "chf": "kOpenCircle", "nhf": "kOpenDiamond", "nef": "kOpenSquare", "cef": "kOpenDiamond", "muf": "kOpenDiamond" },
-        "zjet":        { "mpfchs1": "kFullDiamond", "ptchs": "kOpenDiamond", "chf": "kFullCircle", "nhf": "kFullDiamond", "nef": "kFullSquare", "cef": "kFullDiamond", "muf": "kFullDiamond",
-                         "mpf1": "kFullTriangleUp", "mpfn": "kFullTriangleUp", "mpfu": "kFullTriangleDown", "rho": "kFullTriangleDown" },
-        "zjet_mc":     { "chf": "kOpenCircle", "nhf": "kOpenDiamond", "nef": "kOpenSquare", "cef": "kOpenDiamond", "muf": "kOpenDiamond",
-                         "mpf1": "kOpenTriangleUp", "mpfn": "kOpenTriangleUp", "mpfu": "kOpenTriangleDown", "rho": "kOpenTriangleDown" }
+                         "chf": "kOpenCircle", "nhf": "kOpenDiamond", "nef": "kOpenSquare", "cef": "kOpenDiamond", "muf": "kOpenDiamond" }
       },
       "color": {
         "pfjet": "kBlack", "pfjet_chf": "kRed", "pfjet_nhf": "kGreen+2", "pfjet_nef": "kBlue", "pfjet_cef": "kCyan+1", "pfjet_muf": "kMagenta+1",
         "incjet": "kOrange+2", "hadw": "kGreen+2",
         "multijet": "kBlack", "multijet_mpf1": "kRed", "multijet_mpfn": "kGreen+2", "multijet_mpfu": "kBlue", "multijet_rho": "kBlack",
         "gamjet": "kBlue", "gamjet_mpf1": "kRed", "gamjet_mpfn": "kGreen+2", "gamjet_mpfu": "kBlue", "gamjet_rho": "kBlack",
-        "gamjet_chf": "kRed", "gamjet_nhf": "kGreen+2", "gamjet_nef": "kBlue", "gamjet_cef": "kCyan+1", "gamjet_muf": "kMagenta+1",
         "zeejet": "kMagenta+2", "zeejet_mpf1": "kRed", "zeejet_mpfn": "kGreen+2", "zeejet_mpfu": "kBlue", "zeejet_rho": "kBlack",
         "zmmjet_mpf1": "kRed", "zmmjet_mpfn": "kGreen+2", "zmmjet_mpfu": "kBlue", "zmmjet_rho": "kBlack",
         "zlljet": "kRed", "zlljet_mpf1": "kRed", "zlljet_mpfn": "kGreen+2", "zlljet_mpfu": "kBlue", "zlljet_rho": "kBlack",
-        "zlljet_chf": "kRed", "zlljet_nhf": "kGreen+2", "zlljet_nef": "kBlue", "zlljet_cef": "kCyan+1", "zlljet_muf": "kMagenta+1",
-        "zjet": "kRed+1", "zjet_mpf1": "kRed", "zjet_mpfn": "kGreen+2", "zjet_mpfu": "kBlue", "zjet_rho": "kBlack",
-        "zjet_chf": "kRed", "zjet_nhf": "kGreen+2", "zjet_nef": "kBlue", "zjet_cef": "kCyan+1", "zjet_muf": "kMagenta+1",
-        "zi": "kBlack", "zb": "kRed", "zc": "kGreen+2", "zq": "kBlue", "zg": "kOrange+1", "zn": "kGray"
+        "zlljet_chf": "kRed", "zlljet_nhf": "kGreen+2", "zlljet_nef": "kBlue", "zlljet_cef": "kCyan+1", "zlljet_muf": "kMagenta+1"
       },
       "markerSize": { "0.10": 0.6, "0.15": 0.8, "0.20": 1.0, "0.30": 1.2, "0.50": 1.2, "1.00": 1.2 },
       "frame": { "nbins": 1990, "range": [10, 2000], "minimum": 0.5, "maximum": 1.5, "title": ";p_{{T}} (GeV);Response ({tier})" }
     },
 
-    "massHistograms": {
-      "_note": "Z mass histograms written to <tier>/eta00-13/mass_<sample>_a<30|100> (zee/zmm from the Z+jet combination files, zjet from profiles of the jme_bplusZ file)",
-      "etaBin": "eta_00_13",
-      "zll": { "ratio": "Ratio_ZMass_CHS_a{alpha}_{eta}_{corLevel}", "data": "Data_ZMass_CHS_a{alpha}_{eta}_{corLevel}", "mc": "MC_ZMass_CHS_a{alpha}_{eta}_{corLevel}" },
-      "zjet2D": { "30": ["h_Zpt_mZ_alpha30", "h_Zpt_mZ_alpha100", "h_Zpt_mZ_alpha100_eta_00_13"],
-                  "100": ["h_Zpt_mZ_alpha100", "h_Zpt_mZ_alpha100_eta_00_13"],
-                  "_note": "first existing name in {tier}/{eta}/ is used" }
-    },
-
     "jec": {
-      "directory": "{prefit}/jec",
+      "directory": null,
+      "_directoryNote": "the JEC text files of the part (its CondFormats/JetMETObjects/data)",
       "algorithm": "_AK4PFchs",
       "_algorithmNote": "appended to tags that do not contain '_AK'",
+      "etaWeights": null,
+      "etaWeightsObject": "data",
+      "_etaWeightsNote": "TH2 of jet eta vs pT(Z) of Z+jet (rootfiles/th2d_jeteta_zpt.root of the part)",
+      "etaWeightsFirstBin": 1,
+      "_etaWeightsFirstBinNote": "the pT bin of the weights is clamped to [etaWeightsFirstBin, nbins] (UL17: 0, the underflow bin)",
       "jetArea": 0.50265,
-      "rho": { "average": 21.00, "data": 21.39, "mc": 20.60 },
-      "_rhoNote": "gRho, gRhoDT, gRhoMC: <rho> of Z(mm)+jet UL17BCDEF at ~200 GeV",
+      "rho": 21.00,
+      "_rhoNote": "gRho, the <rho> at which every correction is evaluated",
       "inversionRange": [5, 6500],
       "_inversionRangeNote": "pT(reco) for a given pT(corr) is found with TF1::GetX in this range",
       "inversion": "memo",
-      "_inversionNote": "getx: TF1::GetX for every inversion, as reprocess.C; memo: the same, with repeated inversions answered from a cache (identical output, ~1.6x faster); secant: a float-aware secant with a GetX fallback (~5x faster; the JEC bands differ by float steps of the JEC, <= 5e-8 absolute, so not byte-identical). See input/README.md (JEC inversion). jecMakeInputs --jec-inversion overrides it.",
-      "ptBins": [15, 16, 18, 20, 22, 25, 30, 35, 40, 50, 60, 70, 85, 100, 125, 155, 180, 210, 250, 300, 350, 400, 500,
+      "_inversionNote": "getx: TF1::GetX for every inversion, as reprocess.C; memo: the same, with repeated inversions answered from a cache (identical output); secant: a float-aware secant with a GetX fallback (not byte-identical). See input/README.md (JEC inversion). jecMakeInputs --jec-inversion overrides it.",
+      "ptBins": [15, 16, 18, 20, 22, 25, 30, 35, 40, 50, 60, 75, 100, 125, 155, 180, 210, 250, 300, 350, 400, 500,
                  600, 800, 1000, 1200, 1500, 1800, 2100, 2400, 2700, 3000, 3300, 3600, 3900, 4200, 4500, 4501],
-      "runcl": { "ptRef": 15.0, "absEtaMax": 5.191, "labels": ["|#eta|<5.2", "L2L3", "L2L3Res", "DATA"],
-                 "_note": "hruncl: reference R_uncl, |eta|-weighted at ptRef with the dijet weights" },
-
       "correctors": {
-        "_note": "each corrector is [L1, L2, residual] text-file tags in 'directory'; null = per era",
-        "jec": null, "mcjec": null,
+        "_note": "each corrector is [L1, L2, residual] text-file tags in 'directory'. run1: Run I JES (hrun1); old: the reference JES (hjes; closure divisor at L1L2L3Res); l1pt/l1flat: hl1bias; l2c/l2s: hl2cos",
         "run1": ["", "", "Winter14_V8_DATA_L2L3Residual_AK5PFchs"],
         "old": null,
-        "l1flat": null, "l1rcdt": null, "l1pt": null, "l1mc": null, "l1rcmc": null, "l1dt": null,
-        "l1c": null, "l1s": null, "l1rc": null, "l2c": null, "l2s": null,
-        "rcdnom": ["UL17_RunBCDEF_V1_DATA_L1RC", "", ""],
-        "rcmnom": ["UL17_RunBCDEF_V1_MC_L1RC", "", ""],
-        "rcdalt": ["UL17_MED_RunBCDEF_V1_DATA_L1RC", "", ""],
-        "rcmalt": ["UL17_MED_RunBCDEF_V1_MC_L1RC", "", ""],
-        "l1dnomsf": ["UL17_RunBCDEF_L1Simple_L1FastJet_AK4PFchs", "", ""],
-        "l1daltsf": ["UL17_RunBCDEF_L1Simple_L1FastJet_AK4PFMEDchs", "", ""],
-        "l1mnomsf": ["Summer19UL17_V1_SimpleL1_MC_L1FastJet", "", ""],
-        "l1dnom": ["UL17_RunBCDEF_L1Simple_L1FastJet", "Summer19UL17_V1_SimpleL1_MC_L2Relative", ""],
-        "l1mnom": ["Summer19UL17_V1_SimpleL1_MC_L1FastJet", "Summer19UL17_V1_SimpleL1_MC_L2Relative", ""],
-        "l1dalt": ["UL17_RunBCDEF_L1SemiSimple_L1FastJet", "ParallelMCL1_L2Relative_AK4PFchs_L1SemiSimple_L2L3Splines_ptclip8", ""],
-        "l1malt": ["ParallelMCL1_L1FastJet_AK4PFchs_L1SemiSimple", "ParallelMCL1_L2Relative_AK4PFchs_L1SemiSimple_L2L3Splines_ptclip8", ""]
+        "l1flat": ["Summer19UL17_RunC_V1_SimpleL1_DATA_L1RC", "", ""],
+        "l1pt": ["Summer19UL17_RunC_V1_SimpleL1_DATA_L1FastJet", "", ""],
+        "l2c": ["", "Summer19UL17_V1_ComplexL1_MC_L2Relative", ""],
+        "l2s": ["", "Summer19UL17_V1_SimpleL1_MC_L2Relative", ""]
       },
       "combined": null,
-      "_combinedNote": "the JES of the epoch is the luminosity-weighted average of these residual correctors; each entry: luminosities (/fb) and corrector",
+      "_combinedNote": "the JES of the epoch (herr*) is the luminosity-weighted average of these residual correctors; each entry: luminosities (/fb) and corrector. combinedDp: the same for herr_dp (UL16).",
+      "combinedDp": null,
       "uncertainty": {
         "reference": { "file": "Winter14_V8_DATA_UncertaintySources_AK5PFchs.txt", "source": "SubTotalAbsolute" },
-        "file": null,
+        "file": "Fall17_17Nov2017B_V32_DATA_UncertaintySources_AK4PFchs.txt",
         "sources": { "total": "TotalNoFlavorNoTime", "ref": "SubTotalAbsolute", "pt": "SubTotalPt",
-                     "hcal": "SinglePionHCAL", "ecal": "SinglePionECAL",
-                     "glu": "FlavorPureGluon", "uds": "FlavorPureQuark", "cha": "FlavorPureCharm", "bot": "FlavorPureBottom",
-                     "zjt": "FlavorZJet", "gjt": "FlavorPhotonJet", "qcd": "FlavorQCD", "pu": "SubTotalPileUp", "noflv": "TotalNoFlavor" }
+                     "hcal": "SinglePionHCAL", "ecal": "SinglePionECAL", "pu": "SubTotalPileUp", "noflv": "TotalNoFlavor" }
       },
       "histograms": [
         ["herr", "herr", ";p_{T} (GeV);JEC uncertainty;", ["kYellow+1", 0.5]],
-        ["herr_l2l3res", "herr_l2l3res", ";p_{T} (GeV);L2L3Res;", ["kYellow+1", 0.5]],
         ["herr_ref", "herr_ref", ";p_{T} (GeV);TotalNoFlavorNoTime;", ["kYellow+1", 0.5]],
         ["herr_spr", "herr_spr", ";p_{T} (GeV);SPR uncertainty;", ["kYellow", 0.5]],
-        ["herr_glu", "herr_glu", ";p_{T} (GeV);Gluon uncertainty;", ["kYellow+1", 0.5]],
-        ["herr_uds", "herr_uds", ";p_{T} (GeV);Quark uncertainty;", ["kYellow+1", 0.5]],
-        ["herr_cha", "herr_cha", ";p_{T} (GeV);Charm uncertainty;", ["kYellow+1", 0.5]],
-        ["herr_bot", "herr_bot", ";p_{T} (GeV);Bottom uncertainty;", ["kYellow+1", 0.5]],
-        ["herr_zjt", "herr_zjt", ";p_{T} (GeV);Z+jet uncertainty;", ["kYellow+1", 0.5]],
-        ["herr_gjt", "herr_gjt", ";p_{T} (GeV);#gamma+jet uncert.;", ["kYellow+1", 0.5]],
-        ["herr_qcd", "herr_qcd", ";p_{T} (GeV);QCD uncertainty;", ["kYellow+1", 0.5]],
         ["herr_pu", "herr_pu", ";p_{T} (GeV);PU uncertainty;", ["kYellow+1", 0.5]],
         ["herr_noflv", "herr_noflv", ";p_{T} (GeV);TotalNoFlavor;", ["kYellow+1", 0.5]],
         ["herr_mpf", "herr_mpf", ";p_{T} (GeV);MPF uncertainty;", ["kYellow+1", 0.5]],
@@ -300,223 +210,312 @@
         ["hrun1", "hrun1", ";p_{T} (GeV);Run I JES;", ["kCyan+1", 0.5]],
         ["hjes", "hjes", ";p_{T} (GeV);Old JES;", null],
         ["hl1bias", "hl1bias", ";p_{T} (GeV);JEC L1 p_{T} / JEC L1 flat;", null],
-        ["hl1diff", "hl1diff", ";p_{T} (GeV);JEC L1 Data / JEC L1 MC;", null],
-        ["hl1drho", "hl1drho", ";p_{T} (GeV);JEC L1 Data (#rho) / JEC L1 Data (#rho+1);", null],
-        ["hl1dtomc", "hl1dtomc", ";p_{T} (GeV);JEC L1 Simple data / JEC L1Simple MC;", null],
-        ["hrcdtomc", "hrcdtomc", ";p_{T} (GeV);JEC L1RC data / JEC L1RC MC;", null],
-        ["hl1cos", "hl1cos", ";p_{T} (GeV);JEC L1Complex MC / JEC L1Simple MC;", null],
-        ["hl1rcos", "hl1rcos", ";p_{T} (GeV);JEC L1RC MC / JEC L1Simple MC;", null],
-        ["hl2cos", "hl2cos", ";p_{T} (GeV);JEC L2 of L1Complex MC / L1Simple MC;", null],
-        ["hrcmpf", "hsys1_rcmpf", ";p_{T} (GeV);(RC_{dt,alt}/RC_{MC,alt}) / (RC_{dt,nom}/RC_{MC,nom})", null],
-        ["hrcmpfdt", "hrcmpfdt", ";p_{T} (GeV);RC_{dt,alt} / RC_{dt,nom}", null],
-        ["hrcmpfmc", "hrcmpfmc", ";p_{T} (GeV);RC_{MC,alt} / RC_{MC,nom}", null],
-        ["hrcdt", "hrcdt", ";p_{T} (GeV);RC_{dt,nom}", null],
-        ["hrcmc", "hrcmc", ";p_{T} (GeV);RC_{MC,nom}", null],
-        ["hl1sf", "hsys2a_l1sf", ";p_{T} (GeV);L1_{dt,altsf}/L1_{dt,nomsf}", null],
-        ["hl1sfnom", "hl1sfnom", ";p_{T} (GeV);SF_{dt,nom} = L1_{dt,nomsf}/L1_{mc,nom}", null],
-        ["hl1sfalt", "hl1sfalt", ";p_{T} (GeV);SF_{dt,alt} = L1_{dt,altsf}/L1_{mc,nom}", null],
-        ["hl1offdt", "hl1offdt", ";p_{T} (GeV);L1offdt = p_{T,corr}*(L1_{dt,nomsf}-1)", null],
-        ["hl1dt", "hl1dt", ";p_{T} (GeV);L1_{dt,nomsf}", null],
-        ["hl1", "hsys2b_l1", ";p_{T} (GeV);(L1_{dt,alt}/L1_{mc,alt}) /(L1_{dt,nom}/L1_{mc,nom})", null],
-        ["hl1d", "hl1d", ";p_{T} (GeV);(L1_{dt,alt}/L1_{dt,nom})", null],
-        ["hl1m", "hl1m", ";p_{T} (GeV);(L1_{mc,alt}/L1_{mc,nom})", null],
-        ["hl1dnom", "hl1dnom", ";p_{T} (GeV);L1_{dt,nom})", null],
-        ["hl1mnom", "hl1mnom", ";p_{T} (GeV);L1_{mc,nom})", null],
-        ["hl1sfr", "hsys3a_l1sfr", ";p_{T} (GeV);[L1_{dt,altsf}/L1_{dt,nomsf}](#LT#rho#GT+20%) /[L1_{dt,altsf}/L1_{dt,nomsf}](#LT#rho#GT) ", null],
-        ["hl1sf20", "hl1sfp20", ";p_{T} (GeV);[L1_{dt,altsf}/L1_{dt,nomsf}](#LT#rho#GT+20%)", null],
-        ["hl1dt20", "hl1dt20", ";p_{T} (GeV);(p_{T,corr}+L1offdt(#LT#rho#GT+20%)) /(p_{T,corr}+L1offdt(#LT#rho#GT))", null],
-        ["hl1r", "hsys3b_l1r", ";p_{T} (GeV);[(L1_{dt,alt}/L1_{mc,alt})/(L1_{dt,nom}/L1_{mc,nom})] (#LT#rho#GT+20%) / (#LT#rho#GT)", null],
-        ["hl120", "hl120", ";p_{T} (GeV);[(L1_{dt,alt}/L1_{mc,alt})](#LT#rho#GT+20%) /[(L1_{dt,nom}/L1_{mc,nom})](#LT#rho#GT)", null],
-        ["hl1d20", "hl1d20", ";p_{T} (GeV);[(L1_{dt,alt}/L1_{dt,nom})](#LT#rho#GT+20%)", null]
+        ["hl2cos", "hl2cos", ";p_{T} (GeV);JEC L2 of L1Complex MC / L1Simple MC;", null]
       ],
-      "_histogramsNote": "[key, name, title, fill colour and alpha (bands only)], in the order they are created and written; the contents are computed in code"
+      "_histogramsNote": "[key, name, title, fill colour and alpha (bands only)], in the order they are created and written; the contents are computed in code (JecBands::knownKeys)"
     }
   },
 
   "eras": {
     "UL18": {
       "inputs": {
-        "multijet": "{prefit}/DP2021033/multijet_Rebin2_20201207_UL2018ABCD_jecV5_jerV2.root",
-        "incjetEra": "UL18",
-        "pfjet_data": "{prefit}/DP2021033/output-DATA-2b-UL18V2V3-ABCD.root",
-        "pfjet_mc": "{prefit}/DP2021033/output-MCNU-2b-UL18V2V3-ABCD.root",
-        "hadw": "{prefit}/DP2021033/hadW18V5_JEC.root",
-        "gamjet": "{prefit}/DP2021033V2/GamHistosRatio_2018ABCD_P8_v18.root",
-        "zeejet": "{protolab}/Summer19UL18/L3Residual_Z/JEC_Combination_Zee/splitZPtBin70/ZJetCombination_Zee_DYJets_Madgraph_12Nov2019_Summer19UL18_JECV4_L1L2L3Res.root",
-        "zmmjet": "{protolab}/Summer19UL18/L3Residual_Z/JEC_Combination_Zmm/splitZPtBin70/ZJetCombination_Zmm_DYJets_Madgraph_12Nov2019_Summer19UL18_JECV4_L1L2L3Res.root",
-        "zllDirectory": "Run2018ABCD",
-        "zjet": "{prefit}/DP2021033/jme_bplusZ_merged_v35_2018_emu_wTTJets.root"
-      },
-      "corrections": {
-        "zmmMass": { "parameters": [0.99796, 0.0, 0.0] },
-        "zeeMass": { "parameters": [1.00132, 0.00186, 0.00061] },
-        "gamMass": { "parameters": [1.00132, 0.00186, 0.00061] }
-      },
-      "jec": {
-        "correctors": {
-          "jec": ["", "", "Summer19UL18_RunA_V5_DATA_L2L3Residual"],
-          "mcjec": ["", "Summer19UL18_RunA_V5_DATA_L2Relative", ""],
-          "old": ["", "", "Summer19UL18_RunC_V3M1_DATA_L2L3Residual"],
-          "l1flat": ["Summer19UL17_RunC_V1_SimpleL1_DATA_L1RC", "", ""],
-          "l1rcdt": ["Summer19UL17_RunC_V1_SimpleL1_DATA_L1RC", "", ""],
-          "l1pt": ["Summer19UL17_RunC_V1_SimpleL1_DATA_L1FastJet", "", ""],
-          "l1mc": ["Summer19UL17_V1_SimpleL1_MC_L1FastJet", "", ""],
-          "l1rcmc": ["Summer19UL17_V1_SimpleL1_MC_L1RC", "", ""],
-          "l1dt": ["Summer19UL17_RunC_V1_SimpleL1_DATA_L1FastJet", "", ""],
-          "l1c": ["Summer19UL17_V1_ComplexL1_MC_L1FastJet", "Summer19UL17_V1_SimpleL1_MC_L2Relative", ""],
-          "l1s": ["Summer19UL17_V1_SimpleL1_MC_L1FastJet", "Summer19UL17_V1_SimpleL1_MC_L2Relative", ""],
-          "l1rc": ["Summer19UL17_V1_SimpleL1_MC_L1RC", "Summer19UL17_V1_SimpleL1_MC_L2Relative", ""],
-          "l2c": ["", "Summer19UL17_V1_ComplexL1_MC_L2Relative", ""],
-          "l2s": ["", "Summer19UL17_V1_SimpleL1_MC_L2Relative", ""]
-        },
-        "uncertainty": { "file": "Summer19UL18_RunA_V5_DATA_UncertaintySources_AK4PFchs.txt" }
-      }
-    },
-    "UL17": {
-      "inputs": {
-        "multijet": "{prefit}/DP2021033/multijet_Rebin2_20201209_UL2017BCDEF_jecV6_jerV3.root",
-        "incjetEra": "UL17",
-        "pfjet_data": "{prefit}/rootfiles/output-DATA-2b-UL17V4_BCDEF.root",
-        "pfjet_mc": "{prefit}/rootfiles/output-MCNU-2b-UL17V4_BCDEF.root",
-        "hadw": "{prefit}/DP2021033/hadW17V5_JEC.root",
-        "gamjet": "{prefit}/DP2021033V2/GamHistosRatio_2017BCDEF_P8_v18.root",
-        "zeejet": "{protolab}/Summer19UL17/L3Residual_Z/JEC_Combination_Zee/ZJetCombination_Zee_DYJets_Madgraph_09Aug2019_Summer19UL17_JECV6_L1L2L3Res.root",
-        "zmmjet": "{protolab}/Summer19UL17/L3Residual_Z/JEC_Combination_Zmm/ZJetCombination_Zmm_DYJets_Madgraph_09Aug2019_Summer19UL17_JECV6_L1L2L3Res.root",
-        "zllDirectory": "Run2017BCDEF",
-        "zjet": "{prefit}/DP2021033/jme_bplusZ_merged_v35_2017_emu_wTTJets.root"
-      },
-      "corrections": {
-        "zmmMass": { "parameters": [0.99889, 0.0, 0.0] },
-        "zeeMass": { "parameters": [1.00080, 0.00215, 0.00048] },
-        "gamMass": { "parameters": [1.00080, 0.00215, 0.00048] }
-      },
-      "jec": {
-        "correctors": {
-          "jec": ["", "", "Summer19UL17_RunC_V5_DATA_L2L3Residual"],
-          "mcjec": ["", "Summer19UL17_RunC_V5_DATA_L2Relative", ""],
-          "old": ["", "", "Summer19UL17_RunBCDEF_V2M5_SimpleL1_DATA_L2L3Residual"],
-          "l1flat": ["Summer19UL17_RunC_V1_SimpleL1_DATA_L1RC", "", ""],
-          "l1rcdt": ["Summer19UL17_RunC_V1_SimpleL1_DATA_L1RC", "", ""],
-          "l1pt": ["Summer19UL17_RunC_V1_SimpleL1_DATA_L1FastJet", "", ""],
-          "l1mc": ["Summer19UL17_V1_SimpleL1_MC_L1FastJet", "", ""],
-          "l1rcmc": ["Summer19UL17_V1_SimpleL1_MC_L1RC", "", ""],
-          "l1dt": ["Summer19UL17_RunC_V1_SimpleL1_DATA_L1FastJet", "", ""],
-          "l1c": ["Summer19UL17_V1_ComplexL1_MC_L1FastJet", "Summer19UL17_V1_SimpleL1_MC_L2Relative", ""],
-          "l1s": ["Summer19UL17_V1_SimpleL1_MC_L1FastJet", "Summer19UL17_V1_SimpleL1_MC_L2Relative", ""],
-          "l1rc": ["Summer19UL17_V1_SimpleL1_MC_L1RC", "Summer19UL17_V1_SimpleL1_MC_L2Relative", ""],
-          "l2c": ["", "Summer19UL17_V1_ComplexL1_MC_L2Relative", ""],
-          "l2s": ["", "Summer19UL17_V1_SimpleL1_MC_L2Relative", ""]
-        },
-        "uncertainty": { "file": "Summer19UL17_RunC_V5_DATA_UncertaintySources_AK4PFchs.txt" }
-      }
-    },
-    "UL16": {
-      "products": { "zjet": { "alphas": [1.00] }, "multijet": { "types": ["counts", "crecoil", "mpfchs1", "ptchs", "mpf1", "mpfn", "mpfu", "rho"] } },
-      "inputs": {
-        "multijet": "{protolab}/Summer19UL16/L3Residual_multijet/multijet_UL2016FGH_jecV7_jerV2_closure.root",
-        "incjetEra": "UL16GH",
-        "pfjet_data": "{prefit}/DP2021033/output-DATA-2b-UL16V5V2_GH.root",
-        "pfjet_mc": "{prefit}/DP2021033/output-MCNU-2b-UL16V2V1_GH.root",
-        "hadw": "{prefit}/DP2021033/hadW16GHV7_JEC.root",
-        "gamjet": "{prefit}/DP2021033/GamHistosRatio_2016FGH_P8_v18.root",
-        "zeejet": "{protolab}/Summer19UL16/L3Residual_Z/nonAPV/JEC_Combination_Zee/ZJetCombination_Zee_DYJets_amc_21Feb2020_Summer19UL16_V7_L1L2L3Res.root",
-        "zmmjet": "{protolab}/Summer19UL16/L3Residual_Z/nonAPV/JEC_Combination_Zmm/ZJetCombination_Zmm_DYJets_amc_21Feb2020_Summer19UL16_V7_L1L2L3Res.root",
-        "zllDirectory": "Run2016postVFPFlateGH",
-        "zjet": "{prefit}/DP2021033/jme_bplusZ_merged_v37_2016FH_mu.root"
+        "multijet": "{dp}/UL18/rootfiles/multijet_UL2018ABCD_jecDTV3MCV2_jerUL17V2-2.root",
+        "incjet": "{dp}/UL18/rootfiles/drawDeltaJEC_18UL_JECV3.root", "incjetEra": "",
+        "pfjet_data": "{dp}/UL18/rootfiles/output-DATA-2b-UL18V2V3-ABCD.root",
+        "pfjet_mc": "{dp}/UL18/rootfiles/output-MCNU-2b-UL18V2V3-ABCD.root",
+        "hadw": "{dp}/UL18/rootfiles/hadWUL18ABCD.root",
+        "gamjet": "{dp}/JERCProtoLab/Summer19UL18/L3Residual_gamma/Gjet_combinationfile_only_L2Res_ABCD_only_L2Res_tribeni.root",
+        "zeejet": "{dp}/JERCProtoLab/Summer19UL18/L3Residual_Z/JEC_Combination_Zee/ZJetCombination_Zee_DYJets_Madgraph_12Nov2019_Summer19UL18_JECV3_L1L2Res_olderversion.root",
+        "zmmjet": "{dp}/JERCProtoLab/Summer19UL18/L3Residual_Z/JEC_Combination_Zmm/ZJetCombination_Zmm_DYJets_Madgraph_12Nov2019_Summer19UL18_JECV3_L1L2Res_olderversion.root",
+        "zllDirectory": "Run2018ABCD"
       },
       "names": {
         "multijet": {
-          "ratiocrecoil": "CRecoil_ptave_L1L2L3res", "datacrecoil": "CRecoil_ptave_L1L2L3res", "mccrecoil": "CRecoil_ptave_MG",
-          "ratiompfchs1": "MPF_ptave_L1L2L3res", "ratioptchs": "MPF1_ptave_L1L2L3res",
-          "datampfchs1": "MPF_ptave_L1L2L3res", "dataptchs": "MPF1_ptave_L1L2L3res",
-          "mcmpfchs1": "MPF_ptave_MG", "mcptchs": "MPF1_ptave_MG",
-          "ratiocounts": "Stats_ptave_L1L2res", "datacounts": "Stats_ptave_L1L2res", "mccounts": "Stats_ptave_MG",
-          "ratiompf1": "MPF1_ptave_L1L2L3res", "ratiompfn": "MPFn_ptave_L1L2L3res", "ratiompfu": "MPFu_ptave_L1L2L3res",
-          "datampf1": "MPF1_ptave_L1L2L3res", "datampfn": "MPFn_ptave_L1L2L3res", "datampfu": "MPFu_ptave_L1L2L3res",
-          "ratiorho": "prho_ptave_L1L2L3res", "datarho": "prho_ptave_L1L2L3res", "mcrho": "prho_ptave_MG"
-        },
-        "zjet": { "mpfchs1": "rmpf", "ptchs": "rmpfjet1", "counts": "statistics_rmpf",
-                  "mpf1": "rmpfjet1", "mpfn": "rmpfjetn", "mpfu": "rmpfuncl", "_note": "new names of the v37 file (isNewName)" }
-      },
-      "hadwRatioErrorScale": { "mpfchs1": null, "ptchs": null },
-      "corrections": {
-        "zmmMass": { "parameters": [1.00017, 0.0, 0.0] },
-        "zeeMass": { "parameters": [1.00175, 0.00349, 0.00159] },
-        "gamMass": { "parameters": [1.00175, 0.00349, 0.00159] },
-        "gamScale": { "apply": true, "value": 1.005 }
-      },
-      "jec": {
-        "correctors": {
-          "jec": ["", "Summer19UL16_RunFGH_V7_DATA_L2L3Residual", ""],
-          "mcjec": ["", "Summer19UL16_RunFGH_V7_DATA_L2Relative", ""],
-          "old": ["", "", "Summer19UL16_RunFGH_V7_DATA_L2L3Residual"],
-          "l1flat": ["Summer19UL16_RunFGH_V7_DATA_L1RC", "", ""],
-          "l1rcdt": ["Summer19UL16_RunFGH_V7_DATA_L1RC", "", ""],
-          "l1pt": ["Summer19UL16_RunFGH_V7_DATA_L1FastJet", "", ""],
-          "l1mc": ["Summer19UL16_RunFGH_V7_DATA_L1RC", "", ""],
-          "l1rcmc": ["Summer19UL16_RunFGH_V7_DATA_L1RC", "", ""],
-          "l1dt": ["Summer19UL16_RunFGH_V7_DATA_L1FastJet", "", ""],
-          "l1c": ["Summer19UL16_V7_MC_L1FastJet", "Summer19UL16_V7_MC_L2Relative", ""],
-          "l1s": ["Summer19UL16_V7_MC_L1FastJet", "Summer19UL16_V7_MC_L2Relative", ""],
-          "l1rc": ["Summer19UL16_V7_MC_L1RC", "Summer19UL16_V7_MC_L2Relative", ""],
-          "l2c": ["", "Summer19UL16_V7_MC_L2Relative", ""],
-          "l2s": ["", "Summer19UL16_V7_MC_L2Relative", ""]
-        },
-        "uncertainty": { "file": "Summer19UL16_RunFGH_V7_DATA_UncertaintySources_AK4PFchs.txt" }
-      }
-    },
-    "UL16APV": {
-      "products": { "multijet": { "types": ["counts", "crecoil", "mpfchs1", "ptchs", "mpf1", "mpfn", "mpfu", "rho"] } },
-      "inputs": {
-        "multijet": "{protolab}/Summer19UL16/L3Residual_multijet/multijet_UL2016BCDEF_jecV7_jerV2_closure.root",
-        "incjetEra": "UL16APV",
-        "pfjet_data": "{prefit}/DP2021033/output-DATA-2b-UL16V5V2_BCDEF.root",
-        "pfjet_mc": "{prefit}/DP2021033/output-MCNU-2b-UL16V3V1_BCDEF.root",
-        "hadw": "{prefit}/DP2021033/hadW16APVV7_JEC.root",
-        "gamjet": "{prefit}/DP2021033/GamHistosRatio_2016BCDEF_P8APV_v18.root",
-        "zeejet": "{protolab}/Summer19UL16/L3Residual_Z/APV/JEC_Combination_Zee/ZJetCombination_Zee_DYJets_amc_21Feb2020_Summer19UL16_V7_L1L2L3Res.root",
-        "zmmjet": "{protolab}/Summer19UL16/L3Residual_Z/APV/JEC_Combination_Zmm/ZJetCombination_Zmm_DYJets_amc_21Feb2020_Summer19UL16_V7_L1L2L3Res.root",
-        "zllDirectory": "Run2016preVFPBCDEFearly",
-        "zjet": "{prefit}/DP2021033/jme_bplusZ_merged_v36_2016bf_emu_wTTJets.root"
-      },
-      "names": {
-        "multijet": {
-          "ratiocrecoil": "CRecoil_ptave_L1L2L3res", "datacrecoil": "CRecoil_ptave_L1L2L3res", "mccrecoil": "CRecoil_ptave_MG",
-          "ratiompfchs1": "MPF_ptave_L1L2L3res", "ratioptchs": "MPF1_ptave_L1L2L3res",
-          "datampfchs1": "MPF_ptave_L1L2L3res", "dataptchs": "MPF1_ptave_L1L2L3res",
-          "mcmpfchs1": "MPF_ptave_MG", "mcptchs": "MPF1_ptave_MG",
-          "ratiocounts": "Stats_ptave_L1L2res", "datacounts": "Stats_ptave_L1L2res", "mccounts": "Stats_ptave_MG",
-          "ratiompf1": "MPF1_ptave_L1L2L3res", "ratiompfn": "MPFn_ptave_L1L2L3res", "ratiompfu": "MPFu_ptave_L1L2L3res",
-          "datampf1": "MPF1_ptave_L1L2L3res", "datampfn": "MPFn_ptave_L1L2L3res", "datampfu": "MPFu_ptave_L1L2L3res",
-          "ratiorho": "prho_ptave_L1L2L3res", "datarho": "prho_ptave_L1L2L3res", "mcrho": "prho_ptave_MG"
+          "ratiocrecoil": "CRecoil_ptave_L1L2res", "datacrecoil": "CRecoil_ptave_L1L2res", "mccrecoil": "CRecoil_ptave_MG",
+          "ratiompfchs1": "MPF_ptave_L1L2res_metType2", "datampfchs1": "MPF_ptave_L1L2res_metType2", "mcmpfchs1": "MPF_ptave_MG_metType2",
+          "ratioptchs": "MJB_ptave_L1L2res", "dataptchs": "MJB_ptave_L1L2res", "mcptchs": "MJB_ptave_MG"
         }
       },
-      "hadwRatioErrorScale": { "mpfchs1": null, "ptchs": null },
-      "corrections": {
-        "zmmMass": { "parameters": [1.00053, 0.0, 0.0] },
-        "zeeMass": { "parameters": [1.00122, 0.00256, 0.00098] },
-        "gamMass": { "parameters": [1.00122, 0.00256, 0.00098] },
-        "gamScale": { "apply": true, "value": 0.995 }
+      "paths": {
+        "incjet": "jet_Run18UL{incjetEra}_det",
+        "hadw": "{tier}_{name}_{sample}_fitprob02_L1L2L3"
       },
-      "snipe": { "multijet": [[1400, 100]], "incjet": [[69, 5]] },
+      "cleaning": {
+        "ptRanges": [
+          { "samples": ["gamjet"], "types": ["mpfchs1"], "range": [230, 1500], "_was": "fpmpfptmin/max" },
+          { "samples": ["gamjet"], "types": ["ptchs"], "range": [230, 700], "_was": "fpbalptmin/max" },
+          { "samples": ["pfjet"], "range": [15, 2116], "_was": "fpfjetptmin/max" },
+          { "samples": ["incjet"], "range": [21, 2116], "_was": "fincjetptmin/max" },
+          { "samples": ["hadw"], "types": ["mpfchs1"], "range": [35, 200], "_was": "fhadwptamin/max" },
+          { "samples": ["hadw"], "types": ["ptchs"], "range": [35, 175], "_was": "fhadwptbmin/max" },
+          { "samples": ["multijet"], "range": [507, 2640], "_was": "fmultijetptmin/max" },
+          { "samples": ["multijet"], "types": ["ptchs"], "range": [1032, null], "_was": "fmultijetmjbptmin" },
+          { "samples": ["zeejet", "zmmjet"], "range": [15, 700], "_was": "fzeeptmin/max, fzmmptmin/max" },
+          { "samples": ["zeejet", "zmmjet"], "types": ["mpfchs1"], "range": [15, 700], "_was": "fzllmpfptmin/max" },
+          { "samples": ["zeejet", "zmmjet"], "types": ["ptchs"], "range": [80, 500], "_was": "fzllbalptmin/max" }
+        ]
+      },
+      "hadwRatioErrorScale": { "mpfchs1": 2.0, "ptchs": 1.4142135623730951 },
+      "corrections": {
+        "zmmMass": { "parameters": [0.99839, 0, 0] },
+        "zeeMass": { "parameters": [1.00153, 0.00214, -0.00012] },
+        "gamMass": { "parameters": [1.00153, 0.00214, -0.00012] }
+      },
       "jec": {
-        "correctors": {
-          "jec": ["", "Summer19UL16APV_RunBCDEF_V7_DATA_L2L3Residual", ""],
-          "mcjec": ["", "Summer19UL16APV_RunBCDEF_V7_DATA_L2Relative", ""],
-          "old": ["", "", "Summer19UL16APV_RunBCDEF_V7_DATA_L2L3Residual"],
-          "l1flat": ["Summer19UL16APV_RunBCDEF_V7_DATA_L1RC", "", ""],
-          "l1rcdt": ["Summer19UL16APV_RunBCDEF_V7_DATA_L1RC", "", ""],
-          "l1pt": ["Summer19UL16APV_RunBCDEF_V7_DATA_L1FastJet", "", ""],
-          "l1mc": ["Summer19UL16APV_RunBCDEF_V7_DATA_L1RC", "", ""],
-          "l1rcmc": ["Summer19UL16APV_RunBCDEF_V7_DATA_L1RC", "", ""],
-          "l1dt": ["Summer19UL16APV_RunBCDEF_V7_DATA_L1FastJet", "", ""],
-          "l1c": ["Summer19UL16APV_V7_MC_L1FastJet", "Summer19UL16APV_V7_MC_L2Relative", ""],
-          "l1s": ["Summer19UL16APV_V7_MC_L1FastJet", "Summer19UL16APV_V7_MC_L2Relative", ""],
-          "l1rc": ["Summer19UL16APV_V7_MC_L1RC", "Summer19UL16APV_V7_MC_L2Relative", ""],
-          "l2c": ["", "Summer19UL16APV_V7_MC_L2Relative", ""],
-          "l2s": ["", "Summer19UL16APV_V7_MC_L2Relative", ""]
+        "directory": "{dp}/UL18/CondFormats/JetMETObjects/data",
+        "etaWeights": "{dp}/UL18/rootfiles/th2d_jeteta_zpt.root",
+        "correctors": { "old": ["", "", "Summer19UL17_RunC_V1_SimpleL1_DATA_L2Residual"] }
+      }
+    },
+
+    "UL17": {
+      "samples": ["multijet", "gamjet", "zeejet", "zmmjet", "zlljet"],
+      "types": ["counts", "crecoil", "mpfchs1", "ptchs"],
+      "alphas": [0.10, 0.15, 0.20, 0.30],
+      "products": {
+        "zeejet": { "types": ["counts", "mpfchs1", "ptchs"], "alphas": [0.10, 0.15, 0.20, 0.30] },
+        "zmmjet": { "types": ["counts", "mpfchs1", "ptchs"], "alphas": [0.10, 0.15, 0.20, 0.30] },
+        "zlljet": { "types": ["mpfchs1", "ptchs"], "alphas": [0.10, 0.15, 0.20, 0.30] }
+      },
+      "inputs": {
+        "multijet": "{dp}/UL17/rootfiles/multijet_Rebin2_20200419_UL2017BCDEF_SimpleL1_jecV2_jerV1.root",
+        "gamjet": "{dp}/UL17/rootfiles/2020-04-02/SimpleL1_only_L2Res/Gjet_combinationfile_SimpleL1_only_L2Res_BCDEF_SimpleL1_only_L2Res.root",
+        "zeejet": "{dp}/UL17/rootfiles/ZJetCombination_Zee_DYJets_Madgraph_09Aug2019_Summer19UL17_JECV1_SimpleL1.root",
+        "zmmjet": "{dp}/UL17/rootfiles/ZJetCombination_Zmm_DYJets_Madgraph_09Aug2019_Summer19UL17_JECV1_SimpleL1.root",
+        "zllDirectory": "Run2017BCDEF"
+      },
+      "names": {
+        "multijet": {
+          "ratiocrecoil": "CRecoil", "datacrecoil": "CRecoil", "mccrecoil": "CRecoil_MG",
+          "ratiompfchs1": "MPF_leading_L1L2Res", "datampfchs1": "MPF_leading_L1L2Res", "mcmpfchs1": "MPF_leading_MG",
+          "ratioptchs": "MJB_leading_L1L2Res", "dataptchs": "MJB_leading_L1L2Res", "mcptchs": "MJB_leading_MG"
+        }
+      },
+      "ratioFromDataMc": [],
+      "writeOrig": false,
+      "cleaning": {
+        "ptRanges": [
+          { "samples": ["gamjet"], "types": ["mpfchs1"], "range": [230, 1500], "_was": "fpmpfptmin/max" },
+          { "samples": ["gamjet"], "types": ["ptchs"], "range": [230, 700], "_was": "fpbalptmin/max" },
+          { "samples": ["multijet"], "range": [114, 2116], "_was": "fmultijetptmin/max" },
+          { "samples": ["zeejet", "zmmjet"], "range": [30, 700], "_was": "fzeeptmin/max, fzmmptmin/max" },
+          { "samples": ["zeejet", "zmmjet"], "types": ["mpfchs1"], "range": [30, 700], "_was": "fzmpfptmin/max" },
+          { "samples": ["zeejet", "zmmjet"], "types": ["ptchs"], "range": [80, 500], "_was": "fzbalptmin/max" }
+        ]
+      },
+      "corrections": {
+        "zmmMass": { "parameters": [0.99821, 0, 0] },
+        "zeeMass": { "parameters": [0.99780, 0.00225, 0.00031] },
+        "gamMass": { "parameters": [0.99780, 0.00225, 0.00031] },
+        "multijetJerHybrid": { "apply": true, "parameters": [1.105e-07, 0.03063] }
+      },
+      "jec": {
+        "directory": "{dp}/UL17/CondFormats/JetMETObjects/data",
+        "etaWeights": "{dp}/UL17/rootfiles/th2d_jeteta_zpt.root",
+        "etaWeightsFirstBin": 0,
+        "rho": 19.21,
+        "ptBins": [15, 16, 17, 18, 19, 20, 22, 24, 26, 28, 30, 40, 50, 60, 75, 100, 125, 155, 180, 210, 250, 300, 350, 400,
+                   500, 600, 800, 1000, 1200, 1500, 1800, 2100, 2400, 2700, 3000, 3300, 3600, 3900, 4200, 4500, 4501],
+        "correctors": { "old": ["", "", "Summer19UL17_RunC_V1_SimpleL1_DATA_L2Residual"] }
+      }
+    },
+
+    "UL16": {
+      "types": ["counts", "crecoil", "mpfchs1", "ptchs", "chf", "nef", "nhf", "cef", "muf", "mpf1", "mpfn", "mpfu", "rho"],
+      "products": {
+        "multijet": { "types": ["counts", "crecoil", "mpfchs1", "ptchs", "mpf1", "mpfn", "mpfu", "rho"] },
+        "gamjet":   { "types": ["counts", "mpfchs1", "ptchs", "mpf1", "mpfn", "mpfu"], "alphas": [0.10, 0.15, 0.20, 0.30, 0.50, 1.00] },
+        "zeejet":   { "types": ["counts", "mpfchs1", "ptchs", "chf", "nef", "nhf", "cef", "muf", "mpf1", "mpfn", "mpfu", "rho"] },
+        "zmmjet":   { "types": ["counts", "mpfchs1", "ptchs", "chf", "nef", "nhf", "cef", "muf", "mpf1", "mpfn", "mpfu", "rho"] },
+        "zlljet":   { "types": ["mpfchs1", "ptchs", "chf", "nef", "nhf", "cef", "muf", "mpf1", "mpfn", "mpfu", "rho"] }
+      },
+      "inputs": {
+        "multijet": "{dp}/JERCProtoLab/Summer19UL16/L3Residual_multijet/multijet_UL2016FGH_jecV5_jerV2_closure.root",
+        "incjet": "{dp}/JERCProtoLab/Summer19UL16/L3Residual_incljet/drawDeltaJEC_16ULJECV5_vsBCDEF.root", "incjetEra": "GH",
+        "pfjet_data": "{dp}/UL16/rootfiles/output-DATA-2b-UL16V2V1_GH.root",
+        "pfjet_mc": "{dp}/UL16/rootfiles/output-MCNU-2b-UL16V2V1_GH_oldv1.root",
+        "hadw": "{dp}/UL16/rootfiles/hadW16GHV5_Glu.root",
+        "gamjet": "{dp}/JERCProtoLab/Summer19UL16/L3Residual_gamma/V1Closure/UL16NonAPVGjet_combinationfile_L2L3Res_FGH_L2L3Res_V1Closure.root",
+        "zeejet": "{dp}/JERCProtoLab/Summer19UL16/L3Residual_Z/nonAPV/JEC_Combination_Zee/ZJetCombination_Zee_DYJets_amc_21Feb2020_Summer19UL16_V5old_L1L2L3Res.root",
+        "zmmjet": "{dp}/JERCProtoLab/Summer19UL16/L3Residual_Z/nonAPV/JEC_Combination_Zmm/ZJetCombination_Zmm_DYJets_amc_21Feb2020_Summer19UL16_V5old_L1L2L3Res.root",
+        "zllDirectory": "Run2016postVFPFlateGH"
+      },
+      "names": {
+        "multijet": {
+          "ratiocrecoil": "CRecoil_ptave_L1L2L3res", "datacrecoil": "CRecoil_ptave_L1L2L3res", "mccrecoil": "CRecoil_ptave_MG",
+          "ratiompfchs1": "MPF_ptave_L1L2L3res", "datampfchs1": "MPF_ptave_L1L2L3res", "mcmpfchs1": "MPF_ptave_MG",
+          "ratioptchs": "MPF1_ptave_L1L2L3res", "dataptchs": "MPF1_ptave_L1L2L3res", "mcptchs": "MPF1_ptave_MG",
+          "ratiocounts": "Stats_ptave_L1L2res", "datacounts": "Stats_ptave_L1L2res", "mccounts": "Stats_ptave_MG",
+          "ratiompf1": "MPF1_ptave_L1L2L3res", "ratiompfn": "MPFn_ptave_L1L2L3res", "ratiompfu": "MPFu_ptave_L1L2L3res",
+          "datampf1": "MPF1_ptave_L1L2L3res", "datampfn": "MPFn_ptave_L1L2L3res", "datampfu": "MPFu_ptave_L1L2L3res",
+          "mcmpf1": "MPF1_ptave_MG", "mcmpfn": "MPFn_ptave_MG", "mcmpfu": "MPFu_ptave_MG",
+          "ratiorho": "prho_ptave_L1L2L3res", "datarho": "prho_ptave_L1L2L3res", "mcrho": "prho_ptave_MG"
         },
-        "uncertainty": { "file": "Summer19UL16APV_RunBCDEF_V7_DATA_UncertaintySources_AK4PFchs.txt" }
+        "zll": { "ptchs": "MPF-leading-jet_CHS", "_note": "UL16 DB is the MPF leading-jet term R1" }
+      },
+      "paths": {
+        "incjet": "jet_Run16UL{incjetEra}_fwd",
+        "hadw": "{tier}_{name}_{sample}_fitprob001_L1L2L3"
+      },
+      "ratioFromDataMc": [
+        { "samples": ["pfjet"], "op": "diff" },
+        { "samples": ["gamjet"], "types": ["mpf1"], "op": "ratio" },
+        { "samples": ["gamjet"], "types": ["mpfn", "mpfu", "rho"], "op": "diff" },
+        { "samples": ["zeejet", "zmmjet", "zlljet"], "types": ["chf", "nef", "nhf", "cef", "muf", "puf"], "op": "diff" }
+      ],
+      "zllMerge": { "weights": "inverseVariance", "ptMin": 15 },
+      "cleaning": {
+        "ptRanges": [
+          { "samples": ["gamjet"], "types": ["mpfchs1", "mpf1", "mpfn", "mpfu", "rho"], "range": [230, 1200], "_was": "fpmpfptmin/max" },
+          { "samples": ["gamjet"], "types": ["ptchs"], "range": [300, 600], "_was": "fpbalptmin/max" },
+          { "samples": ["pfjet"], "range": [15, 2116], "_was": "fpfjetptmin/max" },
+          { "samples": ["incjet"], "range": [21, 2116], "_was": "fincjetptmin/max" },
+          { "samples": ["hadw"], "types": ["mpfchs1"], "range": [70, 175], "_was": "fhadwptamin/max (L1L2L3Res)" },
+          { "samples": ["hadw"], "types": ["ptchs"], "range": [70, 80], "_was": "fhadwptbmin/max (L1L2L3Res)" },
+          { "samples": ["multijet"], "range": [800, 2116], "_was": "fmultijetptmin/max" },
+          { "samples": ["multijet"], "types": ["ptchs"], "range": [153, 2116], "_was": "fmultijetmjbptmin/max" },
+          { "samples": ["multijet"], "types": ["mpfchs1"], "range": [114, null], "_was": "fmultijetmpfptmin" },
+          { "samples": ["zeejet", "zmmjet"], "range": [15, 700], "_was": "fzeeptmin/max, fzmmptmin/max" },
+          { "samples": ["zeejet", "zmmjet"], "types": ["mpfchs1"], "range": [35, 230], "_was": "fzllmpfptmin/max (2016GH)" },
+          { "samples": ["zeejet", "zmmjet"], "types": ["ptchs"], "range": [35, 175], "_was": "fzllbalptmin/max (2016GH)" },
+          { "samples": ["zeejet", "zmmjet"], "types": ["chf", "nef", "nhf", "cef", "muf", "puf"], "range": [20, 230], "_was": "fzllpfzptmin/max" }
+        ]
+      },
+      "corrections": {
+        "zmmMass": { "types": ["mpfchs1", "mpf1", "ptchs"], "parameters": [1.00017, 0, 0] },
+        "zeeMass": { "types": ["mpfchs1", "mpf1", "ptchs"], "parameters": [1.00175, 0.00349, 0.00159] },
+        "gamMass": { "types": ["mpfchs1", "ptchs", "mpf1"], "notRatioTypes": ["mpf1"], "parameters": [1.00175, 0.00349, 0.00159] },
+        "gamScale": { "apply": false },
+        "multijetRecoilScale": { "apply": true }
+      },
+      "jec": {
+        "directory": "{dp}/UL16/CondFormats/JetMETObjects/data",
+        "etaWeights": "{dp}/UL16/rootfiles/th2d_jeteta_zpt.root",
+        "ptBins": [15, 16, 18, 20, 22, 25, 30, 35, 40, 50, 60, 70, 85, 100, 125, 155, 180, 210, 250, 300, 350, 400, 500,
+                   600, 800, 1000, 1200, 1500, 1800, 2100, 2400, 2700, 3000, 3300, 3600, 3900, 4200, 4500, 4501],
+        "correctors": {
+          "old": ["", "", "Summer19UL16_RunFGH_V5_DATA_L2L3Residual"],
+          "l1flat": ["Summer19UL16_RunFGH_V5_DATA_L1RC", "", ""],
+          "l1pt": ["Summer19UL16_RunFGH_V5_DATA_L1FastJet", "", ""],
+          "l2c": ["", "Summer19UL16_V5_MC_L2Relative", ""],
+          "l2s": ["", "Summer19UL16_V5_MC_L2Relative", ""]
+        },
+        "uncertainty": { "file": "Summer19UL16_RunFGH_V5_DATA_UncertaintySources_AK4PFchs.txt" },
+        "histograms": [
+          ["herr", "herr", ";p_{T} (GeV);JEC uncertainty;", ["kYellow+1", 0.5]],
+          ["herr_l2l3res", "herr_l2l3res", ";p_{T} (GeV);L2L3Res(V5);", ["kYellow+1", 0.5]],
+          ["herr_dp", "herr_dp", ";p_{T} (GeV);L2L3Res(V7);", ["kYellow+1", 0.5]],
+          ["herr_ref", "herr_ref", ";p_{T} (GeV);TotalNoFlavorNoTime;", ["kYellow+1", 0.5]],
+          ["herr_spr", "herr_spr", ";p_{T} (GeV);SPR uncertainty;", ["kYellow", 0.5]],
+          ["herr_pu", "herr_pu", ";p_{T} (GeV);PU uncertainty;", ["kYellow+1", 0.5]],
+          ["herr_noflv", "herr_noflv", ";p_{T} (GeV);TotalNoFlavor;", ["kYellow+1", 0.5]],
+          ["herr_mpf", "herr_mpf", ";p_{T} (GeV);MPF uncertainty;", ["kYellow+1", 0.5]],
+          ["herr_pt", "herr_pt", ";p_{T} (GeV);p_{T} uncertainty;", ["kYellow+1", 0.5]],
+          ["hrun1", "hrun1", ";p_{T} (GeV);Run I JES;", ["kCyan+1", 0.5]],
+          ["hjes", "hjes", ";p_{T} (GeV);Old JES;", null],
+          ["hl1bias", "hl1bias", ";p_{T} (GeV);JEC L1 p_{T} / JEC L1 flat;", null],
+          ["hl2cos", "hl2cos", ";p_{T} (GeV);JEC L2 of L1Complex MC / L1Simple MC;", null]
+        ]
+      }
+    },
+
+    "UL16APV": {
+      "types": ["counts", "crecoil", "mpfchs1", "ptchs", "chf", "nef", "nhf", "cef", "muf", "mpf1", "mpfn", "mpfu", "rho"],
+      "products": {
+        "multijet": { "types": ["counts", "crecoil", "mpfchs1", "ptchs", "mpf1", "mpfn", "mpfu", "rho"] },
+        "gamjet":   { "types": ["counts", "mpfchs1", "ptchs", "mpf1", "mpfn", "mpfu"], "alphas": [0.10, 0.15, 0.20, 0.30, 0.50, 1.00] },
+        "zeejet":   { "types": ["counts", "mpfchs1", "ptchs", "chf", "nef", "nhf", "cef", "muf", "mpf1", "mpfn", "mpfu", "rho"] },
+        "zmmjet":   { "types": ["counts", "mpfchs1", "ptchs", "chf", "nef", "nhf", "cef", "muf", "mpf1", "mpfn", "mpfu", "rho"] },
+        "zlljet":   { "types": ["mpfchs1", "ptchs", "chf", "nef", "nhf", "cef", "muf", "mpf1", "mpfn", "mpfu", "rho"] }
+      },
+      "inputs": {
+        "multijet": "{dp}/JERCProtoLab/Summer19UL16/L3Residual_multijet/multijet_UL2016BCDEF_jecV5_jerV2_closure.root",
+        "incjet": "{dp}/JERCProtoLab/Summer19UL16/L3Residual_incljet/drawDeltaJEC_16ULJECV5_vsBCDEF.root", "incjetEra": "BCDEF",
+        "pfjet_data": "{dp}/UL16/rootfiles/output-DATA-2b-UL16V3V1_BCDEF.root",
+        "pfjet_mc": "{dp}/UL16/rootfiles/output-MCNU-2b-UL16V3V1_BCDEF_oldv1.root",
+        "hadw": "{dp}/UL16/rootfiles/hadW16APVV5_Glu.root",
+        "gamjet": "{dp}/JERCProtoLab/Summer19UL16/L3Residual_gamma/V1Closure/UL16APVGjet_combinationfile_L2L3Res_BCDEF_L2L3Res_V1Closure.root",
+        "zeejet": "{dp}/JERCProtoLab/Summer19UL16/L3Residual_Z/APV/JEC_Combination_Zee/ZJetCombination_Zee_DYJets_amc_21Feb2020_Summer19UL16_V5old_L1L2L3Res.root",
+        "zmmjet": "{dp}/JERCProtoLab/Summer19UL16/L3Residual_Z/APV/JEC_Combination_Zmm/ZJetCombination_Zmm_DYJets_amc_21Feb2020_Summer19UL16_V5old_L1L2L3Res.root",
+        "zllDirectory": "Run2016preVFPBCDEFearly"
+      },
+      "names": {
+        "multijet": {
+          "ratiocrecoil": "CRecoil_ptave_L1L2L3res", "datacrecoil": "CRecoil_ptave_L1L2L3res", "mccrecoil": "CRecoil_ptave_MG",
+          "ratiompfchs1": "MPF_ptave_L1L2L3res", "datampfchs1": "MPF_ptave_L1L2L3res", "mcmpfchs1": "MPF_ptave_MG",
+          "ratioptchs": "MPF1_ptave_L1L2L3res", "dataptchs": "MPF1_ptave_L1L2L3res", "mcptchs": "MPF1_ptave_MG",
+          "ratiocounts": "Stats_ptave_L1L2res", "datacounts": "Stats_ptave_L1L2res", "mccounts": "Stats_ptave_MG",
+          "ratiompf1": "MPF1_ptave_L1L2L3res", "ratiompfn": "MPFn_ptave_L1L2L3res", "ratiompfu": "MPFu_ptave_L1L2L3res",
+          "datampf1": "MPF1_ptave_L1L2L3res", "datampfn": "MPFn_ptave_L1L2L3res", "datampfu": "MPFu_ptave_L1L2L3res",
+          "mcmpf1": "MPF1_ptave_MG", "mcmpfn": "MPFn_ptave_MG", "mcmpfu": "MPFu_ptave_MG",
+          "ratiorho": "prho_ptave_L1L2L3res", "datarho": "prho_ptave_L1L2L3res", "mcrho": "prho_ptave_MG"
+        },
+        "zll": { "ptchs": "MPF-leading-jet_CHS", "_note": "UL16 DB is the MPF leading-jet term R1" }
+      },
+      "paths": {
+        "incjet": "jet_Run16UL{incjetEra}_fwd",
+        "hadw": "{tier}_{name}_{sample}_fitprob001_L1L2L3"
+      },
+      "ratioFromDataMc": [
+        { "samples": ["pfjet"], "op": "diff" },
+        { "samples": ["gamjet"], "types": ["mpf1"], "op": "ratio" },
+        { "samples": ["gamjet"], "types": ["mpfn", "mpfu", "rho"], "op": "diff" },
+        { "samples": ["zeejet", "zmmjet", "zlljet"], "types": ["chf", "nef", "nhf", "cef", "muf", "puf"], "op": "diff" }
+      ],
+      "zllMerge": { "weights": "inverseVariance", "ptMin": 15 },
+      "cleaning": {
+        "ptRanges": [
+          { "samples": ["gamjet"], "types": ["mpfchs1", "mpf1", "mpfn", "mpfu", "rho"], "range": [230, 1200], "_was": "fpmpfptmin/max" },
+          { "samples": ["gamjet"], "types": ["ptchs"], "range": [300, 600], "_was": "fpbalptmin/max" },
+          { "samples": ["pfjet"], "range": [15, 2116], "_was": "fpfjetptmin/max" },
+          { "samples": ["incjet"], "range": [21, 2116], "_was": "fincjetptmin/max" },
+          { "samples": ["hadw"], "types": ["mpfchs1"], "range": [70, 175], "_was": "fhadwptamin/max (L1L2L3Res)" },
+          { "samples": ["hadw"], "types": ["ptchs"], "range": [70, 80], "_was": "fhadwptbmin/max (L1L2L3Res)" },
+          { "samples": ["multijet"], "range": [800, 2116], "_was": "fmultijetptmin/max" },
+          { "samples": ["multijet"], "types": ["ptchs"], "range": [153, 2116], "_was": "fmultijetmjbptmin/max" },
+          { "samples": ["multijet"], "types": ["mpfchs1"], "range": [114, null], "_was": "fmultijetmpfptmin" },
+          { "samples": ["zeejet", "zmmjet"], "range": [15, 700], "_was": "fzeeptmin/max, fzmmptmin/max" },
+          { "samples": ["zeejet", "zmmjet"], "types": ["mpfchs1"], "range": [30, 230], "_was": "fzllmpfptmin/max (2016BCDEF)" },
+          { "samples": ["zeejet", "zmmjet"], "types": ["ptchs"], "range": [30, 175], "_was": "fzllbalptmin/max (2016BCDEF)" },
+          { "samples": ["zeejet", "zmmjet"], "types": ["chf", "nef", "nhf", "cef", "muf", "puf"], "range": [20, 230], "_was": "fzllpfzptmin/max" }
+        ]
+      },
+      "corrections": {
+        "zmmMass": { "types": ["mpfchs1", "mpf1", "ptchs"], "parameters": [1.00017, 0, 0] },
+        "zeeMass": { "types": ["mpfchs1", "mpf1", "ptchs"], "parameters": [1.00175, 0.00349, 0.00159] },
+        "gamMass": { "types": ["mpfchs1", "ptchs", "mpf1"], "notRatioTypes": ["mpf1"], "parameters": [1.00175, 0.00349, 0.00159] },
+        "gamScale": { "apply": false },
+        "multijetRecoilScale": { "apply": true }
+      },
+      "snipe": { "multijet": [[1400, 100]], "incjet": [[69, 5]], "zlljet": [[65, 5]] },
+      "jec": {
+        "directory": "{dp}/UL16/CondFormats/JetMETObjects/data",
+        "etaWeights": "{dp}/UL16/rootfiles/th2d_jeteta_zpt.root",
+        "ptBins": [15, 16, 18, 20, 22, 25, 30, 35, 40, 50, 60, 70, 85, 100, 125, 155, 180, 210, 250, 300, 350, 400, 500,
+                   600, 800, 1000, 1200, 1500, 1800, 2100, 2400, 2700, 3000, 3300, 3600, 3900, 4200, 4500, 4501],
+        "correctors": {
+          "old": ["", "", "Summer19UL16APV_RunBCDEF_V5_DATA_L2L3Residual"],
+          "l1flat": ["Summer19UL16APV_RunBCDEF_V5_DATA_L1RC", "", ""],
+          "l1pt": ["Summer19UL16APV_RunBCDEF_V5_DATA_L1FastJet", "", ""],
+          "l2c": ["", "Summer19UL16APV_V5_MC_L2Relative", ""],
+          "l2s": ["", "Summer19UL16APV_V5_MC_L2Relative", ""]
+        },
+        "uncertainty": { "file": "Summer19UL16APV_RunBCDEF_V5_DATA_UncertaintySources_AK4PFchs.txt" },
+        "histograms": [
+          ["herr", "herr", ";p_{T} (GeV);JEC uncertainty;", ["kYellow+1", 0.5]],
+          ["herr_l2l3res", "herr_l2l3res", ";p_{T} (GeV);L2L3Res(V5);", ["kYellow+1", 0.5]],
+          ["herr_dp", "herr_dp", ";p_{T} (GeV);L2L3Res(V7);", ["kYellow+1", 0.5]],
+          ["herr_ref", "herr_ref", ";p_{T} (GeV);TotalNoFlavorNoTime;", ["kYellow+1", 0.5]],
+          ["herr_spr", "herr_spr", ";p_{T} (GeV);SPR uncertainty;", ["kYellow", 0.5]],
+          ["herr_pu", "herr_pu", ";p_{T} (GeV);PU uncertainty;", ["kYellow+1", 0.5]],
+          ["herr_noflv", "herr_noflv", ";p_{T} (GeV);TotalNoFlavor;", ["kYellow+1", 0.5]],
+          ["herr_mpf", "herr_mpf", ";p_{T} (GeV);MPF uncertainty;", ["kYellow+1", 0.5]],
+          ["herr_pt", "herr_pt", ";p_{T} (GeV);p_{T} uncertainty;", ["kYellow+1", 0.5]],
+          ["hrun1", "hrun1", ";p_{T} (GeV);Run I JES;", ["kCyan+1", 0.5]],
+          ["hjes", "hjes", ";p_{T} (GeV);Old JES;", null],
+          ["hl1bias", "hl1bias", ";p_{T} (GeV);JEC L1 p_{T} / JEC L1 flat;", null],
+          ["hl2cos", "hl2cos", ";p_{T} (GeV);JEC L2 of L1Complex MC / L1Simple MC;", null]
+        ]
       }
     }
   },
@@ -533,10 +532,15 @@
       { "lumi": [4.2],  "corrector": ["", "", "Summer19UL17_RunD_V5_DATA_L2L3Residual"] },
       { "lumi": [9.3],  "corrector": ["", "", "Summer19UL17_RunE_V5_DATA_L2L3Residual"] },
       { "lumi": [13.4], "corrector": ["", "", "Summer19UL17_RunF_V5_DATA_L2L3Residual"] } ] } },
-    "2016BCDEF": { "jec": { "combined": [
-      { "lumi": [5.9, 2.6, 4.4], "corrector": ["", "", "Summer19UL16APV_RunBCD_V7_DATA_L2L3Residual"] },
-      { "lumi": [4.0, 3.2],      "corrector": ["", "", "Summer19UL16APV_RunEF_V7_DATA_L2L3Residual"] } ] } },
-    "2016GH": { "jec": { "combined": [
-      { "lumi": [1.0], "corrector": ["", "", "Summer19UL16_RunFGH_V7_DATA_L2L3Residual"] } ] } }
+    "2016BCDEF": { "jec": {
+      "combined": [
+        { "lumi": [5.9, 2.6, 4.4], "corrector": ["", "", "Summer19UL16APV_RunBCD_V5_DATA_L2L3Residual"] },
+        { "lumi": [4.0, 3.2],      "corrector": ["", "", "Summer19UL16APV_RunEF_V5_DATA_L2L3Residual"] } ],
+      "combinedDp": [
+        { "lumi": [5.9, 2.6, 4.4], "corrector": ["", "", "Summer19UL16APV_RunBCD_V7_DATA_L2L3Residual"] },
+        { "lumi": [4.0, 3.2],      "corrector": ["", "", "Summer19UL16APV_RunEF_V7_DATA_L2L3Residual"] } ] } },
+    "2016GH": { "jec": {
+      "combined": [ { "lumi": [1.0], "corrector": ["", "Summer19UL16_RunFGH_V5_DATA_L2L3Residual", ""] } ],
+      "combinedDp": [ { "lumi": [1.0], "corrector": ["", "", "Summer19UL16_RunFGH_V7_DATA_L2L3Residual"] } ] } }
   }
 }

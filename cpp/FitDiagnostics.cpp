@@ -109,8 +109,12 @@ void FitDiagnostics::run(FitContext& context) const {
       eigenHists.push_back(std::move(heig));
     }
 
+    // hjesfit2: the fit before the division by the closure reference; written, as by
+    // globalFitL3Res.C, only for a fit with a closure reference (L1L2L3Res).
+    bool hasJesRef = false;
+    for (const WorkspaceChannel& channel : ws.channels()) hasJesRef = hasJesRef || channel.jesRef;
     auto hjesfit = emptyClone(*binning, "hjesfit");
-    auto hjesfit2 = emptyClone(*binning, "hjesfit2");  // before division by the closure reference
+    auto hjesfit2 = emptyClone(*binning, "hjesfit2");
     for (int bin = 1; bin != nBins + 1; ++bin) {
       double sumE2 = 0;
       for (const auto& heig : eigenHists) sumE2 += std::pow(heig->GetBinContent(bin), 2);
@@ -122,7 +126,7 @@ void FitDiagnostics::run(FitContext& context) const {
       hjesfit2->SetBinError(bin, std::sqrt(sumE2));
     }
     out.write(legacy + "sys/hjesfit", *hjesfit);
-    out.write(legacy + "sys/hjesfit2", *hjesfit2);
+    if (hasJesRef) out.write(legacy + "sys/hjesfit2", *hjesfit2);
     out.write(legacy + "sys/eigvec", eigvec);
     out.write(legacy + "sys/eigmat", eigmat);
   } else {

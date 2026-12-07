@@ -15,15 +15,15 @@ int main(int argc, char** argv) {
   return runMain("jecMakeInputs", [&]() {
     CommandLine cli("jecMakeInputs", "input/jecMakeInputs -e <epoch>|all [options]",
                     "the input creation: runs the steps of input/config/InputChain.json on the pre-fit\n"
-                    "file of each epoch (reprocess -> softRad x2 -> globalFitSyst -> globalFitRenormPF)");
+                    "file of each epoch (reprocess -> softRadAlpha -> [softRad, UL16] -> globalFitSyst)");
     cli.addOption("epoch", 'e', "name", "epoch of config/Inputs.json, a comma-separated list, or 'all'");
-    cli.addOption("steps", 0, "a,b", "run only these steps (reprocess, softRad, globalFitSyst, globalFitRenormPF)");
+    cli.addOption("steps", 0, "a,b", "run only these steps (reprocess, softRadAlpha, softRad, globalFitSyst)");
     cli.addOption("file", 0, "path", "pre-fit file (one epoch only; default: 'forfit' of config/Inputs.json)");
     cli.addOption("outdir", 0, "dir", "write the pre-fit files to <dir>/ (same file names) instead");
     cli.addOption("snapshot", 0, "dir", "copy the file after every step to <dir>/<epoch>/<tag>.root");
     cli.addOption("inputs", 0, "path", "epoch registry (default: config/Inputs.json)");
     cli.addOption("jec-inversion", 0, "mode", "getx, memo or secant: overrides jec.inversion of Reprocess.json");
-    cli.addOption("verbose", 'v', "", "print the per-bin diagnostics of softRad");
+    cli.addOption("verbose", 'v', "", "print the per-bin diagnostics of softRadAlpha and softRad");
     cli.setFooter(
         "reprocess creates the file (RECREATE); the later steps update it in place (UPDATE, as the\n"
         "macros), so a subset of them (--steps) must run on a file that has not seen them yet.");

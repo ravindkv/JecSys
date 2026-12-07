@@ -99,7 +99,7 @@ void printResult(const FitContext& context, const FitResult& result, const Chi2B
   std::printf("\nFit of %s (%s, %s) with model %s: Minuit status %d\n",
               context.workspace.card().epoch.c_str(), context.workspace.card().corLevel.c_str(),
               context.workspace.card().etaBin.c_str(), context.model.name().c_str(), result.status);
-  std::printf("chi2 / ndf = %.3f / %d   (%d points, %d model parameters, %d nuisances; prob %.3g)\n",
+  std::printf("chi2 / ndf = %.6g / %d   (%d points, %d model parameters, %d nuisances; prob %.3g)\n",
               breakdown.total, nDof, breakdown.nPoints, nModel, context.chi2.nNuisances(),
               TMath::Prob(breakdown.total, nDof));
   std::printf("  data %.3f, nuisances %.3f, parameter penalty %.3f\n",

@@ -1,0 +1,79 @@
+{
+  "_doc": "SoftRadAlpha (was softrad.C of the UL16, UL17 and UL18 parts of DP-2021-033, called as softrad(0.0,1.3,true)): k_FSR = dR/dalpha of every tier, method and sample, from a linear fit of the response vs alpha in each pT bin and a smooth fit of the slopes vs pT. Writes <tier>/eta00-13/fsr/hkfsr_<method>_<sample> (fit at the bin centre, error = fit uncertainty) and ..._eig<i> (shift along eigenvector i of the fit covariance) into jecdata<epoch>.root (UPDATE). Not ported: the zjet sample (jme_bplusZ, dropped in Reprocess), the plots and the txt2/ dumps.",
+  "default": {
+    "etaBin": "eta00-13",
+    "tiers": ["data", "mc", "ratio"],
+    "methods": ["mpfchs1", "ptchs"],
+    "samples": ["gamjet", "zeejet", "zmmjet", "zlljet", "multijet"],
+    "_orderNote": "the order of the loops: it fixes the order in which the mean pT of each bin is accumulated",
+
+    "binnings": {
+      "zll":      [15, 20, 25, 30, 35, 40, 45, 50, 60, 85, 105, 130, 175, 230, 300, 400, 500, 700, 1000, 1500],
+      "gamjet":   [40, 50, 60, 85, 105, 130, 175, 230, 300, 400, 500, 700, 1000, 1500],
+      "multijet": [10, 15, 21, 28, 37, 49, 64, 84, 114, 153, 196, 245, 300, 362, 430, 507, 592, 686, 790, 905, 1032,
+                   1172, 1327, 1497, 1684, 1890, 2116, 2366, 2640, 2941, 3273, 5220],
+      "_note": "pT bins of the alpha fits (ptbins1, ptbins2, ptbins5); points above the last edge are dropped. The written histograms have these bins."
+    },
+
+    "sampleSettings": {
+      "_note": "alphas: 100*alpha read (multijet has no alpha = 0.10); alpha_min of the fit = ptRecoil / (pT bin low edge), or minAlpha; priors: key of 'priors' (null: none); kfsrFit: key of 'kfsrFits'; fillEmptyBelow: empty bins with a centre below this pT are filled from the k(pT) fit (null: none)",
+      "gamjet":   { "alphas": [30, 20, 15, 10], "binning": "gamjet",   "ptRecoil": 8.9, "minAlpha": null,
+                    "priors": "gamjet", "kfsrFit": "gamjet", "fillEmptyBelow": null },
+      "zeejet":   { "alphas": [30, 20, 15, 10], "binning": "zll",      "ptRecoil": 8.9, "minAlpha": null,
+                    "priors": "zjet", "kfsrFit": "zjet", "fillEmptyBelow": null },
+      "zmmjet":   { "alphas": [30, 20, 15, 10], "binning": "zll",      "ptRecoil": 8.9, "minAlpha": null,
+                    "priors": "zjet", "kfsrFit": "zjet", "fillEmptyBelow": null },
+      "zlljet":   { "alphas": [30, 20, 15, 10], "binning": "zll",      "ptRecoil": 8.9, "minAlpha": null,
+                    "priors": "zjet", "kfsrFit": "zjet", "fillEmptyBelow": 50 },
+      "multijet": { "alphas": [30, 20, 15],     "binning": "multijet", "ptRecoil": null, "minAlpha": 0.145,
+                    "priors": null, "kfsrFit": "multijet", "fillEmptyBelow": null }
+    },
+
+    "alphaFit": { "formula": "(x<1)*([0]+[1]*x) + (x>1 && x<2)*[0] +(x>2)*[1]", "range": [-1, 1], "start": [1, 0], "xmax": 3.0,
+                  "_note": "R(alpha) = [0] + [1]*alpha, fitted on [alpha_min, xmax]; a prior at alpha > 2 constrains [1] alone" },
+    "errorDropFactor": 0.5,
+    "_errorDropNote": "a point whose error is below this times that of the previous alpha of the same pT bin is dropped",
+
+    "priors": {
+      "_note": "pT bins with a low edge below ptMax get a point [y, error] at alpha, per method and tier (0.05*2 etc. in the macro)",
+      "ptMax": 60,
+      "alpha": 2.5,
+      "zjet": {
+        "ptchs":   { "data": [-0.30, 0.10], "mc": [-0.25, 0.10], "ratio": [-0.07, 0.14] },
+        "mpfchs1": { "data": [0.0, 0.050], "mc": [0.0, 0.05], "ratio": [0.0, 0.025] }
+      },
+      "gamjet": {
+        "ptchs":   { "data": [-0.25, 0.10], "mc": [-0.25, 0.10], "ratio": [-0.03, 0.04] },
+        "mpfchs1": { "data": [0.0, 0.050], "mc": [0.0, 0.05], "ratio": [0.0, 0.025] }
+      }
+    },
+
+    "kfsrFits": {
+      "_note": "k(pT) per method: [formula, xmin, xmax] (the fit range)",
+      "zjet":     { "ptchs": ["[0]+[1]*log(0.01*x)", 15, 3000], "mpfchs1": ["([0]+[1]*log(0.01*x))*(15./x)/0.3", 15, 3000] },
+      "gamjet":   { "ptchs": ["[0]+[1]*log(0.01*x)", 30, 3000], "mpfchs1": ["([0]+[1]*log(0.01*x))*(15./x)/0.3", 30, 3000] },
+      "multijet": { "ptchs": ["[0]+[1]/(log(x/0.218) * x)", 30, 3000], "mpfchs1": ["[0]+[1]/(log(x/0.218) * x)", 30, 3000] }
+    },
+
+    "names": {
+      "input": "{dir}/{eta}/{method}_{sample}_a{alpha}",
+      "fsrDir": "{dir}/{eta}/fsr",
+      "kfsr": "hkfsr_{method}_{sample}",
+      "eig": "hkfsr_{method}_{sample}_eig{index}"
+    }
+  },
+  "eras": {
+    "UL16": {
+      "binnings": { "gamjet": [40, 50, 60, 85, 105, 130, 175, 230, 300, 400, 500, 600, 700, 850, 1000, 1200, 1450, 1750, 3000] }
+    },
+    "UL16APV": {
+      "binnings": { "gamjet": [40, 50, 60, 85, 105, 130, 175, 230, 300, 400, 500, 600, 700, 850, 1000, 1200, 1450, 1750, 3000] }
+    },
+    "UL17": {
+      "binnings": { "zll": [30, 40, 50, 60, 85, 105, 130, 175, 230, 300, 400, 500, 700, 1000, 1500] },
+      "sampleSettings": { "zlljet": { "fillEmptyBelow": null } },
+      "kfsrFits": { "zjet": { "ptchs": ["[0]+[1]*log(0.01*x)", 30, 3000], "mpfchs1": ["([0]+[1]*log(0.01*x))*(15./x)/0.3", 30, 3000] } }
+    }
+  },
+  "epochs": {}
+}

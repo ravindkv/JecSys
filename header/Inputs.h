@@ -20,6 +20,7 @@ struct Epoch {
   std::string corLevel;  // "L1L2L3Res" or "L1L2Res"
   std::string forfit;    // file with the pre-fit graphs ({forfit}/jecdata<epoch>.root), resolved
   ObjectRef ptBinning;   // histogram whose binning is used for hjesfit and its eigenvectors (file resolved)
+  std::string physicsModel;  // default model of the fit ("JesModel9"; jecWorkspace -P overrides it)
 
   bool isRefIov() const { return name == refIov; }
 };

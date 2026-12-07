@@ -4,6 +4,7 @@
 #include <cmath>
 #include <map>
 
+#include "JecSysError.h"
 #include "TGraphErrors.h"
 #include "TString.h"
 
@@ -78,7 +79,13 @@ std::unique_ptr<TGraphErrors> ratioGraphs(const TGraphErrors& g1, const TGraphEr
   return graph;
 }
 
-std::unique_ptr<TGraphErrors> mergeGraphs(const TGraphErrors& g1, const TGraphErrors& g2) {
+MergeWeights parseMergeWeights(const std::string& name) {
+  if (name == "inverseVariance") return MergeWeights::inverseVariance;
+  if (name == "sigma") return MergeWeights::sigma;
+  throw JecSysError("merge weights must be inverseVariance or sigma, not '" + name + "'");
+}
+
+std::unique_ptr<TGraphErrors> mergeGraphs(const TGraphErrors& g1, const TGraphErrors& g2, MergeWeights weights) {
   // Find the j closest to each i and the i closest to each j; pair them when both agree.
   std::map<int, int> itoj, jtoi;
   std::map<int, double> idxmin, jdxmin;
@@ -101,10 +108,9 @@ std::unique_ptr<TGraphErrors> mergeGraphs(const TGraphErrors& g1, const TGraphEr
     if (jtoi[j] == i && g2.GetN() > 0) {
       const int n = graph->GetN();
       double w1(0.5), w2(0.5);
-      if (g2.GetN() == 0) {
-        w1 = 1, w2 = 0;
-      } else if (g1.GetN() == 0) {
-        w1 = 0, w2 = 1;
+      if (weights == MergeWeights::sigma) {
+        w1 = g2.GetEY()[j] / (g2.GetEY()[j] + g1.GetEY()[i]);
+        w2 = g1.GetEY()[i] / (g2.GetEY()[j] + g1.GetEY()[i]);
       } else {
         const double n1 = 1. / (g1.GetEY()[i] * g1.GetEY()[i]);  // pow(x,2) of tools.C, folded to x*x
         const double n2 = 1. / (g2.GetEY()[j] * g2.GetEY()[j]);

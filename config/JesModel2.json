@@ -1,0 +1,21 @@
+{
+  "_doc": "JesModel2: the 2-parameter model of the DP-2021-033 UL17 global fit (was jesFit with njesFit == 2 in the UL17 globalFitL3Res.C). response(pt) = p0 + p1/3*100*(fhb(pt) - fhb(ptRef)) + offsetWeight*(fl1(pt) - fl1(ptRef)). No penalty on the parameters, no PF fractions.",
+  "default": {
+    "parameters": ["p0Abs", "p1Spr"],
+    "parameterSettings": {
+      "p0Abs": { "start": 0.99, "step": 0.01, "range": [-100, 100], "penalized": false, "active": true, "_note": "absolute scale at ptRef" },
+      "p1Spr": { "start": 0.05, "step": 0.01, "range": [-100, 100], "penalized": false, "active": true, "_note": "single-pion (HCAL) response change, in units of 3%: p*100/3*(fhb-fhb(ptRef))" }
+    },
+    "_parametersSource": "UL17 globalFitL3Res.C: SetParameters(0.99, 0.05) for njesFit == 2; step 0.01, range +-100",
+
+    "ptRef": 208,             "_ptRefSource": "'pT that minimizes correlation in p[0] and p[1]'",
+    "offsetWeight": -0.6035,  "_offsetWeightSource": "fixOff, 'p3 185.9/62'",
+
+    "responseShapes": {
+      "fhb": { "form": "sprRun1", "par": [1.03091, -0.0511540, -0.154227], "_source": "SPRH, Run I" },
+      "fl1": { "form": "l1",      "par": [0.350077, 0.553560, -0.0527681], "_source": "BCDEF hl1rcos (L1RC vs L1Simple)" }
+    }
+  },
+  "eras": { },
+  "epochs": { }
+}

@@ -1,5 +1,6 @@
 // runFit: driver for the fit half of the chain. For each epoch it runs
-//   card (jecMakeCard) -> workspace (jecWorkspace) -> fit (jecFit) -> plot (jecPlotFit)
+//   card (jecMakeCard) -> workspace (jecWorkspace) -> fit (jecFit) -> plot (jecPlotFit:
+//   the fit plots and the CMS-DP-2021/033 figures)
 // by calling the same code as the three executables.
 #include <algorithm>
 #include <iostream>
@@ -38,7 +39,7 @@ int main(int argc, char** argv) {
                     "JEC L3Res global fit: datacard -> workspace -> fit -> plots");
     cli.addOption("epoch", 'e', "name", "epoch from config/Inputs.json, or 'all' (reference IOVs first)");
     cli.addOption("step", 's', "list", "steps to run: card, workspace, fit, plot (default: all four)");
-    cli.addOption("physicsModel", 0, "model", "physics model (default: JesModel9)");
+    cli.addOption("physicsModel", 0, "model", "physics model (default: the epoch's physicsModel in config/Inputs.json)");
     cli.addOption("config", 0, "dir", "configuration directory (default: config)");
     cli.addOption("inputs", 0, "file", "epoch registry (default: <config>/Inputs.json)");
     fitCommandLine::addOptions(cli);
@@ -62,7 +63,6 @@ int main(int argc, char** argv) {
       return std::find(steps.begin(), steps.end(), step) != steps.end();
     };
     const FitOptions options = fitCommandLine::parse(cli);
-    const std::string model = cli.value("physicsModel", "JesModel9");
 
     const std::string requested = cli.value("epoch");
     const std::vector<std::string> epochs =
@@ -72,7 +72,8 @@ int main(int argc, char** argv) {
       std::cout << "\n===== " << name << " (" << epoch.corLevel << ") =====\n";
       if (runs("card")) fitChain::makeCard(inputs, name, configDir);
       if (runs("workspace")) {
-        fitChain::makeWorkspace(inputs, inputs.cardPath(epoch), inputs.workspacePath(epoch), model, configDir);
+        fitChain::makeWorkspace(inputs, inputs.cardPath(epoch), inputs.workspacePath(epoch),
+                                cli.value("physicsModel", epoch.physicsModel), configDir);
       }
       if (runs("fit")) {
         FitOptions epochOptions = options;
@@ -84,8 +85,9 @@ int main(int argc, char** argv) {
           std::cout << "  note: the plot step needs -M FitDiagnostics; skipped\n";
         } else {
           const std::string dir = options.outDir.empty() ? inputs.postfitDir(epoch) : options.outDir;
-          FitPlotter::run(dir + "/fit" + (options.name.empty() ? "" : "_" + options.name) + ".root",
-                          dir + "/plots");
+          const std::string fitFile = dir + "/fit" + (options.name.empty() ? "" : "_" + options.name) + ".root";
+          FitPlotter::run(fitFile, dir + "/plots");
+          fitChain::dpFigures(inputs, name, fitFile, dir + "/plots", configDir);
         }
       }
     }

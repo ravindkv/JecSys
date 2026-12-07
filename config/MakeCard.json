@@ -1,47 +1,64 @@
 {
-  "_doc": "MakeCard: which graphs go into the fit and which nuisances act on them (was globalFitL3Res.C lines 354-1616). jecMakeCard turns this into card/<corLevel>/<epoch>/datacard.txt + shapes.root. Edit numbers HERE, never in the generated datacard.",
+  "_doc": "MakeCard: which graphs go into the fit and which nuisances act on them (was the first half of globalFitL3Res.C of the DP-2021-033 parts UL16, UL17 and UL18). jecMakeCard turns this into card/<corLevel>/<epoch>/datacard.txt + shapes.root. Edit numbers HERE, never in the generated datacard. The default is the UL18 fit; the eras override what differs.",
   "default": {
     "etaRange": [0.0, 1.3],
     "ptMin": 15, "_ptMinNote": "was ptminJesFit",
 
     "methods": ["ptchs", "mpfchs1"],
-    "samples": ["multijet", "gamjet", "zjet", "hadw"],
-    "_samplesNote": "was selectSample = MJDJ_gam_z_hadw, selectMethods = PtBalMPF (DP_2021). The order defines the order of channels and of the FSR nuisances.",
+    "samples": ["multijet", "gamjet", "zlljet", "hadw"],
+    "_samplesNote": "was selectSample = MJDJ_gam_zll_hadw, selectMethods = PtBalMPF. The order defines the order of the channels and of the nuisances.",
 
     "sampleSettings": {
-      "multijet": { "kind": "multijet", "alpha": 30, "fsr": "hdm", "crecoil": "crecoil_multijet_a30",
-                    "_note": "alpha is the pT threshold (was ptmj). crecoil a30 is used for both methods when HDM is on (dofsr3mj)." },
-      "gamjet":   { "kind": "response", "alpha": 100, "fsr": "hdm", "scale": 0.005, "hdmScale": 0.002,
-                    "_scaleSource": "globalFitL3Res.C:1308, 'UL17-v2 (after 1.0% rescale)'",
-                    "_hdmScaleSource": "globalFitL3Res.C:1367" },
-      "zjet":     { "kind": "response", "alpha": 100, "fsr": "hdm", "scale": 0.002, "hdmScale": 0.002,
-                    "_scaleSource": "globalFitL3Res.C:1337, 'Zmm mass within 0.2% of unity, Zee fixed to it'",
-                    "_hdmScaleSource": "globalFitL3Res.C:1371" },
-      "hadw":     { "kind": "response", "alpha": 30, "fsr": "none",
-                    "_note": "no FSR correction (dofsrhadw = false, DP_2021)" }
+      "multijet": { "kind": "multijet", "alpha": 30, "fsr": "alpha", "ptReco": 0,
+                    "crecoil": { "ptchs": "crecoil_multijet_a30", "mpfchs1": "crecoil_multijet_a15" },
+                    "_note": "alpha is the pT threshold of the graphs (was ptmj); alpha_eff = alphaRef. The model is evaluated at the recoil pT crecoil * pT (a30 for pT balance, a15 for MPF)." },
+      "incjet":   { "kind": "response", "alpha": 30, "fsr": "none", "refIovJes": "sys/hjesfit",
+                    "_note": "inclusive jets (2016GH): the data are multiplied by the JES fitted for the reference IOV (was hjesfitref)" },
+      "gamjet":   { "kind": "response", "alpha": 30, "fsr": "alpha", "ptReco": 15, "scale": 0.005, "mpfScale": 0.002,
+                    "_note": "ptReco was ptreco_gjet; scale 'UL17-v2 (after 1.0% rescale)'" },
+      "zlljet":   { "kind": "response", "alpha": 30, "fsr": "alpha", "ptReco": 5, "scale": 0.002, "mpfScale": 0.002,
+                    "_note": "ptReco was ptreco_zlljet; scale 'Zmm mass within 0.2% of unity, Zee fixed to it'" },
+      "hadw":     { "kind": "response", "alpha": 30, "fsr": "none" }
     },
+    "_sampleSettingsNote": "fsr: alpha (softrad.C, R / (1 + alpha_eff * hkfsr)), hdm (softrad3.C, R + dR) or none. scale: flat nuisance on both methods (needs ptchs in the fit); mpfScale: flat nuisance on MPF (needs mpfchs1), on both methods with mpfScaleOnAllMethods.",
 
-    "fsrEigenvectors": ["mpfu1", "mpfn1"],
-    "_fsrNote": "FSR nuisances are fsr/hkfsr3_<method>_<sample>_<eigenvector> from softrad3. A sample with fsr = none still gets (inactive) rows, as today; see toDo.txt.",
+    "fsr": {
+      "nEigenvectors": 2, "_nEigenvectorsNote": "FSR nuisances per channel (was neigmax); missing eigenvectors are inactive parameters",
+      "alphaRef": 0.30, "alphaEffMax": 0.45, "_alphaNote": "alpha_eff = min(max(alphaRef, ptReco / pT), alphaEffMax) (were alpha, alphaeffmax)",
+      "alphaCorrection": "fsr/hkfsr_{method}_{sample}",
+      "alphaEigenvector": "fsr/hkfsr_{method}_{sample}_eig{index}",
+      "hdmCorrection": "fsr/hkfsr3_{method}_{sample}",
+      "hdmEigenvector": "fsr/hkfsr3_{method}_{sample}_{eigenvector}",
+      "hdmEigenvectors": ["mpfu1", "mpfn1"]
+    },
+    "mpfScaleOnAllMethods": false,
 
-    "sources": [
-      { "name": "hadw_ptave_fitprob",   "object": "sys/hadw_ptave_fitprob",   "from": "refIov", "appliesTo": ["ptchs_hadw"] },
-      { "name": "hadw_ptboth_fitprob",  "object": "sys/hadw_ptboth_fitprob",  "from": "refIov", "appliesTo": ["mpfchs1_hadw"] },
-      { "name": "hadw_ptave_fitprob2",  "object": "sys/hadw_ptave_fitprob2",  "from": "refIov", "appliesTo": ["ptchs_hadw"] },
-      { "name": "hadw_ptboth_fitprob2", "object": "sys/hadw_ptboth_fitprob2", "from": "refIov", "appliesTo": ["mpfchs1_hadw"] },
-      { "name": "eesfromzee_gamjet_eig0", "object": "sys/zee_gamjet_eig0", "from": "epoch", "appliesTo": ["ptchs_gamjet", "mpfchs1_gamjet"] },
-      { "name": "eesfromzee_gamjet_eig1", "object": "sys/zee_gamjet_eig1", "from": "epoch", "appliesTo": ["ptchs_gamjet", "mpfchs1_gamjet"] },
-      { "name": "eesfromzee_gamjet_eig2", "object": "sys/zee_gamjet_eig2", "from": "epoch", "appliesTo": ["ptchs_gamjet", "mpfchs1_gamjet"] }
-    ],
-    "_sourcesNote": "Histogram nuisances from globalFitSyst. 'from: refIov' reads the reference IOV (was dsys). A source is skipped if none of its channels is in the fit.",
+    "sources": ["hadw_ptave_fitprob", "hadw_ptboth_fitprob", "hadw_ptave_fitprob2", "hadw_ptboth_fitprob2",
+                "eesfromzee_gamjet_eig0", "eesfromzee_gamjet_eig1", "eesfromzee_gamjet_eig2"],
+    "_sourcesNote": "Histogram nuisances, in this order after the FSR and scale nuisances. A source is skipped if none of its channels is in the fit. from: epoch (pre-fit file), refIov (pre-fit file of the reference IOV, was dsys), refIovFit (fit result of the reference IOV). {index}: one source per index while the object exists.",
+    "sourceSettings": {
+      "l1bias_zlljet":        { "object": "hl2cos", "from": "epoch", "appliesTo": ["ptchs_zlljet", "mpfchs1_zlljet"],
+                                "oneMinusFunction": { "formula": "1-([0]+[1]*log(x)+[2]*pow(log(x),2))/x*log(x)*pow(1+x/[3],[4])",
+                                                      "parameters": [1.57597, -1.89194, 0.383362, 158.4, -4.812] },
+                                "_note": "L1 bias of Z+jet, 1 - f(pT) on the binning of hl2cos (UL17; 'derived with help of minitools/rhoBias.C')" },
+      "jer_multijet":         { "object": "sys/jer_multijet", "from": "epoch", "appliesTo": ["ptchs_multijet", "mpfchs1_multijet"],
+                                "_note": "UL17 (nsrcmj = 1)" },
+      "incjet_jesfit_eig{index}": { "object": "sys/hjesfit_eig{index}", "from": "refIovFit", "appliesTo": ["ptchs_incjet", "mpfchs1_incjet"],
+                                "_note": "uncertainty of the reference IOV's fit (useIncJetRefIOVUncert, UL16)" },
+      "hadw_ptave_fitprob":   { "object": "sys/hadw_ptave_fitprob",   "from": "refIov", "appliesTo": ["ptchs_hadw"] },
+      "hadw_ptboth_fitprob":  { "object": "sys/hadw_ptboth_fitprob",  "from": "refIov", "appliesTo": ["mpfchs1_hadw"] },
+      "hadw_ptave_fitprob2":  { "object": "sys/hadw_ptave_fitprob2",  "from": "refIov", "appliesTo": ["ptchs_hadw"] },
+      "hadw_ptboth_fitprob2": { "object": "sys/hadw_ptboth_fitprob2", "from": "refIov", "appliesTo": ["mpfchs1_hadw"] },
+      "eesfromzee_gamjet_eig0": { "object": "sys/zee_gamjet_eig0", "from": "epoch", "appliesTo": ["ptchs_gamjet", "mpfchs1_gamjet"] },
+      "eesfromzee_gamjet_eig1": { "object": "sys/zee_gamjet_eig1", "from": "epoch", "appliesTo": ["ptchs_gamjet", "mpfchs1_gamjet"] },
+      "eesfromzee_gamjet_eig2": { "object": "sys/zee_gamjet_eig2", "from": "epoch", "appliesTo": ["ptchs_gamjet", "mpfchs1_gamjet"] }
+    },
 
     "pfFractions": {
       "fractions": ["chf", "nhf", "nef"],
       "samples": [
-        { "sample": "pfjet", "alpha": 30,  "delta": 0.20, "ptRange": [43, 600],
-          "_note": "dijet PF composition; was fitPF_delta, minPFpt, maxPFpt (DP_2021 values)" },
-        { "sample": "zjet",  "alpha": 100, "delta": 0.10, "ptRange": [25, 300],
-          "_note": "Z+jet PF composition; was fitPFZ_delta, minPFZpt, maxPFZpt (DP_2021 values)" }
+        { "sample": "zlljet", "alpha": 30, "delta": 0, "ptRange": [25, 600],
+          "_note": "Z+jet PF composition (fitPFZ; minPFZpt, maxPFZpt). UL18 does not fit the dijet PF fractions (fitPF = false)." }
       ]
     },
 
@@ -49,8 +66,48 @@
     "_jesRefNote": "Closure reference the model is divided by when corLevel = L1L2L3Res (was _hjesref, useL2L3ResForClosure)."
   },
   "eras": {
-    "UL16APV": { "sampleSettings": { "gamjet": { "scale": 0.002, "_scaleSource": "globalFitL3Res.C:1309, 'to better match scale from Zee'" } } },
-    "UL16":    { "sampleSettings": { "gamjet": { "scale": 0.002, "_scaleSource": "globalFitL3Res.C:1309, 'to better match scale from Zee'" } } }
+    "UL16APV": {
+      "_note": "UL16 globalFitL3Res.C, 2016BCDEF: dofsr3 (HDM for Z+jet and multijet), useZJet100, fitPF and fitPFZ with dead zones",
+      "sampleSettings": {
+        "multijet": { "fsr": "hdm", "crecoil": { "mpfchs1": "crecoil_multijet_a30" } },
+        "gamjet":   { "scale": 0.002, "_scaleSource": "'to better match scale from Zee'" },
+        "zlljet":   { "alpha": 100, "fsr": "hdm", "scale": 0.001 }
+      },
+      "mpfScaleOnAllMethods": true,
+      "pfFractions": {
+        "samples": [
+          { "sample": "pfjet",  "alpha": 30,  "delta": 0.20, "ptRange": [43, 600], "_note": "dijet PF composition (fitPF_delta, minPFpt, maxPFpt)" },
+          { "sample": "zlljet", "alpha": 100, "delta": 0.10, "ptRange": [25, 300], "_note": "Z+jet PF composition (fitPFZ_delta, minPFZpt, maxPFZpt)" }
+        ]
+      }
+    },
+    "UL16": {
+      "_note": "as UL16APV; 2016GH adds the inclusive jets (MJDJ_inc_gam_zll_hadw) with the uncertainty of the 2016BCDEF fit",
+      "samples": ["multijet", "incjet", "gamjet", "zlljet", "hadw"],
+      "sampleSettings": {
+        "multijet": { "fsr": "hdm", "crecoil": { "mpfchs1": "crecoil_multijet_a30" } },
+        "gamjet":   { "scale": 0.002 },
+        "zlljet":   { "alpha": 100, "fsr": "hdm", "scale": 0.001 }
+      },
+      "mpfScaleOnAllMethods": true,
+      "sources": ["incjet_jesfit_eig{index}",
+                  "hadw_ptave_fitprob", "hadw_ptboth_fitprob", "hadw_ptave_fitprob2", "hadw_ptboth_fitprob2",
+                  "eesfromzee_gamjet_eig0", "eesfromzee_gamjet_eig1", "eesfromzee_gamjet_eig2"],
+      "pfFractions": {
+        "samples": [
+          { "sample": "pfjet",  "alpha": 30,  "delta": 0.20, "ptRange": [43, 600] },
+          { "sample": "zlljet", "alpha": 100, "delta": 0.10, "ptRange": [25, 300] }
+        ]
+      }
+    },
+    "UL17": {
+      "_note": "UL17 globalFitL3Res.C (MJDJ_gam_zll): 2-parameter model (physicsModel JesModel2), no PF fractions, 4 FSR eigenvectors per channel, L1 bias and multijet JER sources",
+      "ptMin": 30,
+      "samples": ["multijet", "gamjet", "zlljet"],
+      "fsr": { "nEigenvectors": 4 },
+      "sources": ["l1bias_zlljet", "jer_multijet", "eesfromzee_gamjet_eig0", "eesfromzee_gamjet_eig1", "eesfromzee_gamjet_eig2"],
+      "pfFractions": { "samples": [] }
+    }
   },
   "epochs": { }
 }

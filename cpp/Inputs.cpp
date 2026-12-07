@@ -8,7 +8,7 @@
 #include "TextTools.h"
 
 namespace {
-const std::set<std::string> kRoots = {"card", "postfit", "prefit", "forfit", "protolab"};
+const std::set<std::string> kRoots = {"card", "postfit", "prefit", "forfit", "protolab", "dp"};
 }
 
 Inputs::Inputs(const std::string& path) : path_(path) {
@@ -26,13 +26,14 @@ Inputs::Inputs(const std::string& path) : path_(path) {
   const auto epochs = ConfigFile::get<nlohmann::json>(json, "epochs", path);
   for (auto it = epochs.begin(); it != epochs.end(); ++it) {
     const std::string where = path + ": epochs." + it.key();
-    ConfigFile::checkKeys(it.value(), {"era", "refIov", "corLevel", "forfit", "ptBinning"}, where);
+    ConfigFile::checkKeys(it.value(), {"era", "refIov", "corLevel", "forfit", "ptBinning", "physicsModel"}, where);
     Epoch epoch;
     epoch.name = it.key();
     epoch.era = ConfigFile::get<std::string>(it.value(), "era", where);
     epoch.refIov = ConfigFile::get<std::string>(it.value(), "refIov", where);
     epoch.corLevel = ConfigFile::get<std::string>(it.value(), "corLevel", where);
     epoch.forfit = resolvePath(ConfigFile::get<std::string>(it.value(), "forfit", where));
+    epoch.physicsModel = ConfigFile::get<std::string>(it.value(), "physicsModel", where);
     const auto binning = ConfigFile::get<nlohmann::json>(it.value(), "ptBinning", where);
     ConfigFile::checkKeys(binning, {"file", "object"}, where + ".ptBinning");
     epoch.ptBinning.file = resolvePath(ConfigFile::get<std::string>(binning, "file", where + ".ptBinning"));

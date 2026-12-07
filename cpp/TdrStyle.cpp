@@ -7,7 +7,16 @@
 
 #include "ConfigFile.h"
 #include "JecSysError.h"
+#include "TAttMarker.h"
+#include "TCanvas.h"
+#include "TFrame.h"
+#include "TGraph.h"
+#include "TH1D.h"
+#include "TLatex.h"
+#include "TLegend.h"
+#include "TPad.h"
 #include "TStyle.h"
+#include "TextTools.h"
 
 namespace {
 
@@ -145,4 +154,120 @@ void TdrStyle::setAsFirst() const {
 void TdrStyle::setAsInChain() const {
   set();
   set();
+}
+
+// ---------------------------------------------------------------- canvas and helpers
+
+TCanvas* TdrStyle::squareCanvas(const std::string& name, TH1D& frame, const CmsLabel& label) const {
+  set();  // tdrCanvas() starts with setTDRStyle()
+  const int width = 600, height = 600;
+  const double top = 0.07 * height, bottom = 0.13 * height, left = 0.15 * width, right = 0.05 * width;
+  auto* canvas = new TCanvas(name.c_str(), name.c_str(), 50, 50, width, height);
+  canvas->SetFillColor(0);
+  canvas->SetBorderMode(0);
+  canvas->SetFrameFillStyle(0);
+  canvas->SetFrameBorderMode(0);
+  canvas->SetLeftMargin(left / width);
+  canvas->SetRightMargin(right / width);
+  canvas->SetTopMargin(top / height);
+  canvas->SetBottomMargin(bottom / height);
+  frame.GetYaxis()->SetTitleOffset(1.25);
+  frame.GetXaxis()->SetTitleOffset(1.0);
+  frame.Draw("AXIS");
+  drawCmsLabel(*canvas, label);
+  canvas->Update();
+  canvas->RedrawAxis();
+  canvas->GetFrame()->Draw();
+  return canvas;
+}
+
+void TdrStyle::drawCmsLabel(TPad& pad, const CmsLabel& label) {
+  // CMS_lumi(pad, iPeriod = 4, iPosX = 11) with the defaults of tdrstyle_mod15.C:
+  // inside the frame, left aligned, no logo, with the extra text.
+  const double cmsTextFont = 61, extraTextFont = 52;
+  const double lumiTextSize = 0.6, lumiTextOffset = 0.2, cmsTextSize = 0.75;
+  const double relPosX = 0.045, relPosY = 0.035, relExtraDY = 1.2, extraOverCmsTextSize = 0.76;
+  const int align = 13;  // 10 * alignX (1: left) + alignY (3: top)
+
+  const double l = pad.GetLeftMargin(), t = pad.GetTopMargin(), r = pad.GetRightMargin(),
+               b = pad.GetBottomMargin();
+  pad.cd();
+  const std::string lumiText = label.lumiText + " (" + label.energyText + ")";
+
+  TLatex latex;
+  latex.SetNDC();
+  latex.SetTextAngle(0);
+  latex.SetTextColor(kBlack);
+  const double extraTextSize = extraOverCmsTextSize * cmsTextSize;
+  latex.SetTextFont(42);
+  latex.SetTextAlign(31);
+  latex.SetTextSize(lumiTextSize * t);
+  latex.DrawLatex(1 - r, 1 - t + lumiTextOffset * t, lumiText.c_str());
+
+  pad.cd();
+  const double posX = l + relPosX * (1 - l - r);
+  const double posY = 1 - t - relPosY * (1 - t - b);
+  latex.SetTextFont(cmsTextFont);
+  latex.SetTextSize(cmsTextSize * t);
+  latex.SetTextAlign(align);
+  latex.DrawLatex(posX, posY, label.cmsText.c_str());
+  if (!label.extraText.empty()) {
+    latex.SetTextFont(extraTextFont);
+    latex.SetTextAlign(align);
+    latex.SetTextSize(extraTextSize * t);
+    latex.DrawLatex(posX, posY - relExtraDY * cmsTextSize * t, label.extraText.c_str());
+  }
+}
+
+TLegend* TdrStyle::legend(double x1, double y1, double x2, double y2) {
+  auto* legend = new TLegend(x1, y1, x2, y2, "", "brNDC");
+  legend->SetFillStyle(kNone);
+  legend->SetBorderSize(0);
+  legend->SetTextSize(0.045);
+  legend->Draw();
+  return legend;
+}
+
+namespace {
+
+template <class T>
+void drawWithAttributes(T& object, const std::string& opt, int marker, int markerColor, int lineStyle,
+                        int lineColor, int fillStyle, int fillColor) {
+  object.SetMarkerStyle(marker);
+  object.SetMarkerColor(markerColor);
+  object.SetLineStyle(lineStyle);
+  object.SetLineColor(lineColor == -1 ? markerColor : lineColor);
+  object.SetFillStyle(fillStyle);
+  object.SetFillColor(fillColor);
+  object.Draw((opt + "SAME").c_str());
+}
+
+}  // namespace
+
+void TdrStyle::draw(TGraph& graph, const std::string& opt, int marker, int markerColor, int lineStyle,
+                    int lineColor, int fillStyle, int fillColor) {
+  drawWithAttributes(graph, opt, marker, markerColor, lineStyle, lineColor, fillStyle, fillColor);
+}
+
+void TdrStyle::draw(TH1& hist, const std::string& opt, int marker, int markerColor, int lineStyle,
+                    int lineColor, int fillStyle, int fillColor) {
+  drawWithAttributes(hist, opt, marker, markerColor, lineStyle, lineColor, fillStyle, fillColor);
+}
+
+int TdrStyle::rootConstant(const std::string& name, const std::string& where) {
+  static const std::map<std::string, int> constants = {
+      {"kWhite", kWhite}, {"kBlack", kBlack}, {"kGray", kGray}, {"kRed", kRed}, {"kGreen", kGreen},
+      {"kBlue", kBlue}, {"kYellow", kYellow}, {"kMagenta", kMagenta}, {"kCyan", kCyan}, {"kOrange", kOrange},
+      {"kSpring", kSpring}, {"kTeal", kTeal}, {"kAzure", kAzure}, {"kViolet", kViolet}, {"kPink", kPink},
+      {"kDot", kDot}, {"kPlus", kPlus}, {"kStar", kStar}, {"kCircle", kCircle}, {"kMultiply", kMultiply},
+      {"kFullCircle", kFullCircle}, {"kFullSquare", kFullSquare}, {"kFullTriangleUp", kFullTriangleUp},
+      {"kFullTriangleDown", kFullTriangleDown}, {"kOpenCircle", kOpenCircle}, {"kOpenSquare", kOpenSquare},
+      {"kOpenTriangleUp", kOpenTriangleUp}, {"kOpenDiamond", kOpenDiamond}, {"kOpenCross", kOpenCross},
+      {"kFullStar", kFullStar}, {"kOpenStar", kOpenStar}, {"kOpenTriangleDown", kOpenTriangleDown},
+      {"kFullDiamond", kFullDiamond}, {"kFullCross", kFullCross}};
+  const std::size_t plus = name.find('+');
+  const std::string base = textTools::replaceAll(name.substr(0, plus), " ", "");
+  const auto it = constants.find(base);
+  if (it == constants.end()) throw JecSysError(where + ": unknown ROOT constant '" + name + "'");
+  return it->second + (plus == std::string::npos ? 0 : textTools::toInt(name.substr(plus + 1), where + ": " + name));
 }

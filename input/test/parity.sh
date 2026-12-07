@@ -1,8 +1,9 @@
 #!/bin/bash
-# Parity test of the input creation: the C++ chain must reproduce the golden snapshots
-# input/test/golden/<epoch>/<n>_<step>.root (the pre-fit file after each step, made by
-# the ROOT macros' chain, recorded 2026-11-19; see input/test/README.md) byte for byte:
-# every object, every key cycle (jecCompare --bytes --complete).
+# Regression test of the input creation: the C++ chain must reproduce the golden snapshots
+# input/test/golden/<epoch>/<tag>.root (the pre-fit file after each step of
+# config/InputChain.json) byte for byte: every object, every key cycle
+# (jecCompare --bytes --complete). The goldens were made by this chain on 2026-12-07,
+# after it had been checked against the DP-2021-033 reference (input/test/README.md).
 #
 # The four epochs run in ONE jecMakeInputs process, from scratch (reprocess creates the
 # file), so the test also catches ROOT state that leaks from one epoch to the next. The
@@ -14,7 +15,7 @@ work=input/obj/test/parity
 epochs="2016BCDEF 2016GH 2017BCDEF 2018ABCD"
 
 for e in $epochs; do
-  if [ ! -f "$golden/$e/5_globalFitRenormPF.root" ]; then
+  if [ ! -f "$golden/$e/5_globalFitSyst.root" ]; then
     echo "parity: SKIPPED, $golden/$e/ is incomplete (see input/test/README.md)"
     exit 0
   fi

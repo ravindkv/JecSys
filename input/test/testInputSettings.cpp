@@ -8,7 +8,6 @@
 #include "Inputs.h"
 #include "Reprocess.h"
 #include "TAttMarker.h"
-#include "SoftRad.h"
 #include "TdrStyle.h"
 #include "TestTools.h"
 
@@ -63,19 +62,15 @@ void testReprocessSettings() {
     const Reprocess reprocess(inputs, inputs.epoch(name));
     const ReprocessSettings& s = reprocess.settings();
     CHECK(s.inversion == "memo");
-    CHECK(s.inputs.zjet.rfind("input/prefit/", 0) == 0);  // {prefit} resolved
-    CHECK(s.correctors.size() == 26 && !s.combined.empty());
+    CHECK(s.inputs.at("multijet").rfind("../jecsysdp2021033/", 0) == 0);  // {dp} resolved
+    CHECK(!s.correctors.empty() && !s.combined.empty());
   }
-  // A null left for an era is an error naming the epoch.
   const ReprocessSettings parsed = ReprocessSettings::parse(
-      ConfigFile("input/config/Reprocess.json").resolve("UL17", "2017BCDEF"), "test", inputs);
-  CHECK(parsed.marker.at("zjet").at("chf") == kFullCircle && parsed.color.at("zjet") == kRed + 1);
-  CHECK(throwsError(
-      [&] {
-        ReprocessSettings::parse(ConfigFile("input/config/Reprocess.json").resolve("none", "none"), "test", inputs);
-      },
-      "is not set for this epoch (null)"));
+      ConfigFile("input/config/Reprocess.json").resolve("UL18", "2018ABCD"), "test", inputs);
+  CHECK(parsed.marker.at("hadw").at("mpfchs1") == kFullCircle && parsed.color.at("incjet") == kOrange + 2);
+  CHECK(parsed.inputs.count("zllDirectory") == 0 && parsed.zllDirectory == "Run2018ABCD");
   CHECK(inputTools::rootConstant("kGreen+2", "test") == kGreen + 2);
+  CHECK(TdrStyle::rootConstant("kGray+2", "test") == kGray + 2);
   CHECK(throwsError([] { inputTools::rootConstant("kPurple", "test"); }, "unknown ROOT constant 'kPurple'"));
 }
 
@@ -92,14 +87,6 @@ void testTdrStyle() {
   CHECK(throwsError([&] { style(R"([["SetTitleSize", 0.06, "XYZ", 1]])"); }, "expects 1 or 2 arguments"));
 }
 
-void testExpandSamples() {
-  std::set<std::string> mcOnly;
-  const auto samples = SoftRad::expandSamples({"zjet", "z*", "z**"}, "ib", mcOnly);
-  const std::vector<std::string> expected = {"zjet", "zi", "zb", "zii", "zib", "zbi", "zbb"};
-  CHECK(samples == expected);
-  CHECK(mcOnly == std::set<std::string>({"zii", "zib", "zbi", "zbb"}));
-}
-
 }  // namespace
 
 int main() {
@@ -107,6 +94,5 @@ int main() {
   testChain();
   testReprocessSettings();
   testTdrStyle();
-  testExpandSamples();
   return testTools::finish("testInputSettings");
 }

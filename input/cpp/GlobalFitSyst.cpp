@@ -5,10 +5,8 @@
 #include "JecSysError.h"
 #include "TF1.h"
 #include "TFile.h"
-#include "TGraphErrors.h"
 #include "TH1D.h"
 #include "TMatrixD.h"
-#include "TProfile.h"
 #include "TROOT.h"
 #include "TVectorD.h"
 #include "TextTools.h"
@@ -52,9 +50,8 @@ std::unique_ptr<TH1> cloneReset(const TH1& hist, const std::string& name) {
 
 }  // namespace
 
-Settings Settings::parse(const nlohmann::json& json, const std::string& where, const Inputs& inputs) {
-  const SettingsReader r(json, where, {"etaDir", "fsrDir", "sysDir", "multijetJer", "gamMass", "gamGains",
-                                       "hadwFitProb", "hadwFsr", "incjetHdm"});
+Settings Settings::parse(const nlohmann::json& json, const std::string& where) {
+  const SettingsReader r(json, where, {"etaDir", "fsrDir", "sysDir", "multijetJer", "gamMass", "hadwFitProb"});
   Settings s;
   s.etaDir = r.get<std::string>("etaDir");
   s.fsrDir = r.get<std::string>("fsrDir");
@@ -95,23 +92,6 @@ Settings Settings::parse(const nlohmann::json& json, const std::string& where, c
   m.ptFactor = mass.get<double>("ptFactor");
   m.output = mass.get<std::string>("output");
 
-  const SettingsReader gains = r.child("gamGains", {"enabled", "file", "gain1", "gain6", "scale", "hdm"});
-  GamGains& g = s.gamGains;
-  g.enabled = gains.get<bool>("enabled");
-  g.file = inputs.resolvePath(gains.get<std::string>("file"));
-  const SettingsReader gain1 = gains.child("gain1", {"profile", "output"});
-  const SettingsReader gain6 = gains.child("gain6", {"profile", "output"});
-  g.gain1Profile = gain1.get<std::string>("profile");
-  g.gain1Output = gain1.get<std::string>("output");
-  g.gain6Profile = gain6.get<std::string>("profile");
-  g.gain6Output = gain6.get<std::string>("output");
-  g.scale = gains.get<double>("scale");
-  const SettingsReader hdm = gains.child("hdm", {"source", "output", "gain1Weight", "gain6Weight"});
-  g.hdmSource = hdm.get<std::string>("source");
-  g.hdmOutput = hdm.get<std::string>("output");
-  g.gain1Weight = hdm.get<double>("gain1Weight");
-  g.gain6Weight = hdm.get<double>("gain6Weight");
-
   const SettingsReader fitProb = r.child("hadwFitProb", {"enabled", "binning", "scale", "functions", "outputs"});
   HadwFitProb& f = s.hadwFitProb;
   f.enabled = fitProb.get<bool>("enabled");
@@ -130,38 +110,12 @@ Settings Settings::parse(const nlohmann::json& json, const std::string& where, c
     f.outputs.push_back(output);
   }
 
-  const SettingsReader fsr = r.child("hadwFsr", {"enabled", "file", "nominal", "up", "down", "fsr", "fsrScale", "graph",
-                                                 "graphClone", "graphOutput", "histOutput", "sysOutputs"});
-  HadwFsr& h = s.hadwFsr;
-  h.enabled = fsr.get<bool>("enabled");
-  h.file = inputs.resolvePath(fsr.get<std::string>("file"));
-  h.nominal = fsr.get<std::string>("nominal");
-  h.up = fsr.get<std::string>("up");
-  h.down = fsr.get<std::string>("down");
-  h.fsr = fsr.get<std::string>("fsr");
-  h.fsrScale = fsr.get<double>("fsrScale");
-  h.graph = fsr.get<std::string>("graph");
-  h.graphClone = fsr.get<std::string>("graphClone");
-  h.graphOutput = fsr.get<std::string>("graphOutput");
-  h.histOutput = fsr.get<std::string>("histOutput");
-  h.sysOutputs = fsr.get<std::vector<std::string>>("sysOutputs");
-
-  const SettingsReader incjet =
-      r.child("incjetHdm", {"enabled", "referenceFile", "reference", "graph", "graphOutput", "histOutput"});
-  IncjetHdm& i = s.incjetHdm;
-  i.enabled = incjet.get<bool>("enabled");
-  i.referenceFile = inputs.resolvePath(incjet.get<std::string>("referenceFile"));
-  i.reference = incjet.get<std::string>("reference");
-  i.graph = incjet.get<std::string>("graph");
-  i.graphOutput = incjet.get<std::string>("graphOutput");
-  i.histOutput = incjet.get<std::string>("histOutput");
   return s;
 }
 
-GlobalFitSyst::GlobalFitSyst(const Inputs& inputs, const Epoch& epoch)
+GlobalFitSyst::GlobalFitSyst(const Epoch& epoch)
     : epoch_(epoch),
-      settings_(Settings::parse(inputTools::loadSettings(kClass, epoch), inputTools::settingsWhere(kClass, epoch),
-                                inputs)),
+      settings_(Settings::parse(inputTools::loadSettings(kClass, epoch), inputTools::settingsWhere(kClass, epoch))),
       style_(inputTools::loadSettings("TdrStyle", epoch), inputTools::settingsWhere("TdrStyle", epoch)) {}
 
 void GlobalFitSyst::run(const std::string& path) {
@@ -174,18 +128,13 @@ void GlobalFitSyst::run(const std::string& path) {
   if (!fout->cd(textTools::split(cfg.etaDir, '/')[0].c_str())) throw JecSysError(path + ": no directory " + cfg.etaDir);
   TDirectory* d2 = fout->GetDirectory(cfg.etaDir.c_str());
   if (!d2 || !d2->cd(cfg.fsrDir.c_str())) {
-    throw JecSysError(path + ": no directory " + cfg.etaDir + "/" + cfg.fsrDir + " (run softRad first)");
+    throw JecSysError(path + ": no directory " + cfg.etaDir + "/" + cfg.fsrDir + " (run softRadAlpha first)");
   }
-  TDirectory* dfsr = d2->GetDirectory(cfg.fsrDir.c_str());
   if (!d2->FindObject(cfg.sysDir.c_str())) d2->mkdir(cfg.sysDir.c_str());
   if (!d2->cd(cfg.sysDir.c_str())) throw JecSysError(path + ": cannot create " + cfg.etaDir + "/" + cfg.sysDir);
   TDirectory* dsys = d2->GetDirectory(cfg.sysDir.c_str());
   dsys->cd();
   curdir->cd();
-
-  // Input files stay open until the pre-fit file is closed, as in the macro: the
-  // projections made while they were the current directory belong to them.
-  std::vector<std::unique_ptr<TFile>> openFiles;
 
   if (cfg.multijetJer.enabled) {
     const MultijetJer& c = cfg.multijetJer;
@@ -234,33 +183,6 @@ void GlobalFitSyst::run(const std::string& path) {
     }
   }
 
-  if (cfg.gamGains.enabled) {
-    const GamGains& c = cfg.gamGains;
-    openFiles.push_back(inputTools::openFile(c.file));  // now the current directory
-    TFile& fgain = *openFiles.back();
-    TH1* h1 = inputTools::get<TProfile>(fgain, c.gain1Profile, c.file)->ProjectionX(c.gain1Output.c_str());
-    h1->Scale(c.scale);
-    TH1* h6 = inputTools::get<TProfile>(fgain, c.gain6Profile, c.file)->ProjectionX(c.gain6Output.c_str());
-    h6->Scale(c.scale);
-    dsys->cd();
-    h1->Write(h1->GetName(), TObject::kOverwrite);
-    h6->Write(h6->GetName(), TObject::kOverwrite);
-    curdir->cd();
-
-    const std::unique_ptr<TH1> hg(
-        static_cast<TH1*>(inputTools::get<TH1>(*d2, c.hdmSource, path)->Clone(c.hdmOutput.c_str())));
-    for (int i = 1; i != hg->GetNbinsX() + 1; ++i) {
-      if (hg->GetBinContent(i) != 0) {
-        const int j = h1->FindBin(hg->GetBinCenter(i));
-        hg->SetBinContent(i, hg->GetBinContent(i) - c.gain1Weight * h1->GetBinContent(j) -
-                                 c.gain6Weight * h6->GetBinContent(j));
-      }
-    }
-    d2->cd();
-    hg->Write(hg->GetName(), TObject::kOverwrite);
-    curdir->cd();
-  }
-
   if (cfg.hadwFitProb.enabled) {
     const HadwFitProb& c = cfg.hadwFitProb;
     TH1* hk = inputTools::get<TH1>(*d2, c.binning, path);
@@ -280,74 +202,6 @@ void GlobalFitSyst::run(const std::string& path) {
     dsys->cd();
     for (std::size_t k = 0; k != outputs.size(); ++k) outputs[k]->Write(c.outputs[k].name.c_str(), TObject::kOverwrite);
     curdir->cd();
-  }
-
-  if (cfg.hadwFsr.enabled) {
-    const HadwFsr& c = cfg.hadwFsr;
-    openFiles.push_back(inputTools::openFile(c.file));  // now the current directory
-    TFile& ffsr = *openFiles.back();
-    TProfile* pmc = inputTools::get<TProfile>(ffsr, c.nominal, c.file);
-    TProfile* pup = inputTools::get<TProfile>(ffsr, c.up, c.file);
-    TProfile* pdw = inputTools::get<TProfile>(ffsr, c.down, c.file);
-
-    TH1D* hfsr = pup->ProjectionX(c.fsr.c_str());  // belongs to ffsr
-    hfsr->Add(pdw, -1);
-    hfsr->Scale(c.fsrScale);
-    hfsr->Add(pmc, +1);
-    hfsr->Divide(pmc);
-    dfsr->cd();
-    hfsr->Write(c.fsr.c_str(), TObject::kOverwrite);
-    curdir->cd();
-
-    const std::unique_ptr<TGraphErrors> graph(inputTools::get<TGraphErrors>(*d2, c.graph, path));
-    const std::unique_ptr<TGraphErrors> gw(static_cast<TGraphErrors*>(graph->Clone(c.graphClone.c_str())));
-    const std::unique_ptr<TH1> hw = cloneReset(*hfsr, c.histOutput);
-    for (int i = 0; i != gw->GetN(); ++i) {
-      const double pt = gw->GetX()[i];
-      const double fsr = hfsr->GetBinContent(hfsr->FindBin(pt));
-      const double newhadw = gw->GetY()[i] / fsr;
-      gw->SetPoint(i, pt, newhadw);
-      const int j = hw->FindBin(pt);
-      hw->SetBinContent(j, newhadw);
-      hw->SetBinError(j, gw->GetEY()[i] / fsr);
-    }
-    d2->cd();
-    gw->Write(c.graphOutput.c_str(), TObject::kOverwrite);
-    hw->Write(c.histOutput.c_str(), TObject::kOverwrite);
-    curdir->cd();
-
-    std::vector<std::unique_ptr<TH1>> sysHists;  // attached to curdir
-    for (const std::string& name : c.sysOutputs) {
-      sysHists.emplace_back(pup->ProjectionX(name.c_str()));
-      sysHists.back()->Add(pdw, -1);
-      sysHists.back()->Divide(pmc);
-    }
-    dsys->cd();
-    for (std::size_t k = 0; k != sysHists.size(); ++k) sysHists[k]->Write(c.sysOutputs[k].c_str(), TObject::kOverwrite);
-    curdir->cd();
-  }
-
-  if (cfg.incjetHdm.enabled) {
-    const IncjetHdm& c = cfg.incjetHdm;
-    std::unique_ptr<TFile> fref = inputTools::openFile(c.referenceFile);  // now the current directory
-    TH1* href = inputTools::get<TH1>(*fref, c.reference, c.referenceFile);
-    const std::unique_ptr<TGraphErrors> graph(inputTools::get<TGraphErrors>(*d2, c.graph, path));
-    const std::unique_ptr<TGraphErrors> g(static_cast<TGraphErrors*>(graph->Clone(c.graphOutput.c_str())));
-    std::vector<double> edges{g->GetX()[0] - g->GetEX()[0]};
-    for (int i = 0; i != g->GetN(); ++i) edges.push_back(g->GetX()[i] + g->GetEX()[i]);
-    auto* h = new TH1D(c.histOutput.c_str(), "", static_cast<int>(edges.size()) - 1, edges.data());  // belongs to fref
-    for (int i = 0; i != g->GetN(); ++i) {
-      const int j = h->FindBin(g->GetX()[i]);
-      const double cref = href->GetBinContent(href->FindBin(g->GetX()[i]));
-      h->SetBinContent(j, g->GetY()[i] * cref);
-      h->SetBinError(j, g->GetEY()[i] * cref);
-      g->SetPoint(i, g->GetX()[i], g->GetY()[i] * cref);
-    }
-    d2->cd();
-    g->Write(c.graphOutput.c_str(), TObject::kOverwrite);
-    h->Write(c.histOutput.c_str(), TObject::kOverwrite);
-    curdir->cd();
-    fref->Close();
   }
 
   fout->Close();

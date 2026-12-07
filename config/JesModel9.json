@@ -1,18 +1,19 @@
 {
-  "_doc": "JesModel9: the 9-parameter detector and fragmentation model of the DP_2021 global fit (was jesFit with njesFit==9 and setToyShapeFuncs in globalFitL3Res.C). response(pt) = 1 + sum of the terms below; the fit divides it by the closure reference of the channel. To switch a term off: jecFit --setParameters <name>=0 --freezeParameters <name>.",
+  "_doc": "JesModel9: the 9-parameter detector and fragmentation model of the DP-2021-033 global fits of UL16 and UL18 (was jesFit with njesFit == 9 in their globalFitL3Res.C). response(pt) = 1 + sum of the terms below; the fit divides it by the closure reference of the channel. To switch a term off: jecFit --setParameters <name>=0 --freezeParameters <name>.",
   "default": {
-    "parameters": [
-      { "name": "p0Trk",  "start": 1, "step": 0.01, "range": [-100, 100], "penalized": true, "_note": "tracker efficiency (data): p*0.01*ftd" },
-      { "name": "p1Gam",  "start": 1, "step": 0.01, "range": [-100, 100], "penalized": true, "_note": "photon scale: p*0.01*fp" },
-      { "name": "p2HadX", "start": 1, "step": 0.01, "range": [-100, 100], "penalized": true, "_note": "hadron HCAL scale cross-over: p*0.01*fhx" },
-      { "name": "p3HadH", "start": 1, "step": 0.01, "range": [-100, 100], "penalized": true, "_note": "hadron HCAL scale (SPRH): p*0.01*fhh" },
-      { "name": "p4HadE", "start": 1, "step": 0.01, "range": [-100, 100], "penalized": true, "_note": "hadron ECAL scale (SPRE): p*0.01*feh" },
-      { "name": "p5Frag", "start": 0, "step": 0.01, "range": [-100, 100], "penalized": true, "_note": "Herwig vs Pythia fragmentation: fragWeight*p*0.01*fhw" },
-      { "name": "p6L1RC", "start": 0, "step": 0.01, "range": [-100, 100], "penalized": true, "_note": "offset bias, L1RC vs L1Simple: p*(fl1-1)" },
-      { "name": "p7TrkD", "start": 1, "step": 0.01, "range": [-100, 100], "penalized": true, "_note": "tracker data-MC difference: p*0.01*trkDataMcWeight*(ftd-ftm)" },
-      { "name": "p8Flv",  "start": 0, "step": 0.01, "range": [-100, 100], "penalized": true, "_note": "Z+jet vs Z+q response shape: p*(1-f1q3)" }
-    ],
-    "_parametersSource": "globalFitL3Res.C:1960 (start values), :1987 (step, range), :102 penalizeFitPars = 9",
+    "parameters": ["p0Trk", "p1Gam", "p2HadX", "p3HadH", "p4HadE", "p5Frag", "p6L1RC", "p7TrkD", "p8Flv"],
+    "parameterSettings": {
+      "p0Trk":  { "start": 1, "step": 0.01, "range": [-100, 100], "penalized": true, "active": true, "_note": "tracker efficiency (data): p*0.01*ftd" },
+      "p1Gam":  { "start": 1, "step": 0.01, "range": [-100, 100], "penalized": true, "active": true, "_note": "photon scale: p*0.01*fp" },
+      "p2HadX": { "start": 1, "step": 0.01, "range": [-100, 100], "penalized": true, "active": true, "_note": "hadron HCAL scale cross-over: p*0.01*fhx" },
+      "p3HadH": { "start": 1, "step": 0.01, "range": [-100, 100], "penalized": true, "active": true, "_note": "hadron HCAL scale (SPRH): p*0.01*fhh" },
+      "p4HadE": { "start": 1, "step": 0.01, "range": [-100, 100], "penalized": true, "active": true, "_note": "hadron ECAL scale (SPRE): p*0.01*feh" },
+      "p5Frag": { "start": 0, "step": 0.01, "range": [-100, 100], "penalized": true, "active": true, "_note": "Herwig vs Pythia fragmentation: fragWeight*p*0.01*fhw" },
+      "p6L1RC": { "start": 0, "step": 0.01, "range": [-100, 100], "penalized": true, "active": true, "_note": "offset bias, L1RC vs L1Simple: p*(fl1-1)" },
+      "p7TrkD": { "start": 1, "step": 0.01, "range": [-100, 100], "penalized": true, "active": true, "_note": "tracker data-MC difference: p*0.01*trkDataMcWeight*(ftd-ftm)" },
+      "p8Flv":  { "start": 0, "step": 0.01, "range": [-100, 100], "penalized": true, "active": true, "_note": "Z+jet vs Z+q response shape: p*(1-f1q3) (useP8Flv)" }
+    },
+    "_parametersSource": "UL16 globalFitL3Res.C (DP-2021-033): SetParameters(1,1,1,1,1,0,0,1,0), step 0.01, range +-100, penalizeFitPars = 9, useP0Trk..useP8Flv",
 
     "fragWeight": 0.3,       "_fragWeightSource": "globalFitL3Res.C:341, 'rough estimate of impact on Z+jet'",
     "trkDataMcWeight": 3,    "_trkDataMcWeightSource": "globalFitL3Res.C:343, '3% vs 1% for useP0Trk'",
@@ -61,6 +62,11 @@
       ]
     }
   },
-  "eras": { },
+  "eras": {
+    "UL18": {
+      "_note": "UL18 globalFitL3Res.C: SetParameters(1,1,1,1,1,0,0,0,0); p8 is the minimum-bias term fm80 there, switched off (useP8MB80fit = false), but still a penalized parameter of the fit",
+      "parameterSettings": { "p7TrkD": { "start": 0 }, "p8Flv": { "active": false } }
+    }
+  },
   "epochs": { }
 }

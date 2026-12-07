@@ -1,13 +1,12 @@
 #pragma once
 // Part 1 of Reprocess: one graph per (tier, eta bin, type, sample, alpha), written to
-// <tier>/eta<..>/<type>_<sample>_a<alpha> (the uncleaned copy to orig/), and the event
-// counts that clean them. A graph is read from an input file, merged (zlljet) or built
-// from the data and MC graphs (ratio tier); then cleaned, corrected and styled.
+// <tier>/eta<..>/<type>_<sample>_a<alpha> (the uncleaned copy to orig/ if writeOrig), and
+// the event counts that clean them. A graph is read from an input file, merged (zlljet)
+// or built from the data and MC graphs (ratio tier); then cleaned, corrected and styled.
 //
 // ROOT state follows the macro on purpose: the current directory decides where the
-// projections of 2D histograms are attached (a later ProfileX of the same name reuses
-// the object), and the multijet counts of the ratio tier are the in-memory data counts,
-// rebinned a second time.
+// projections of 2D histograms are attached, and rebinned counts of the ratio tier are
+// the in-memory data counts, rebinned a second time.
 #include <map>
 #include <memory>
 #include <string>
@@ -30,9 +29,9 @@ class GraphMaker {
   ~GraphMaker();
 
   // The input file (or directory) of each input key: multijet, incjet, pfjet_data,
-  // pfjet_mc, hadw, gamjet, zeejet, zmmjet, zjet.
+  // pfjet_mc, hadw, gamjet, zeejet, zmmjet.
   void setInputs(std::map<std::string, TDirectory*> inputs) { inputs_ = std::move(inputs); }
-  // The TF1s of the mass and recoil corrections (f1zeeMass, f1zmmMass, f1gamMass, f1mjb).
+  // The TF1s of the corrections (f1<key>).
   void makeCorrectionFunctions();
   // All graphs of the output file `out`: <tier>/<eta bin>/ for every tier and eta bin.
   void makeAll(TDirectory& out);
@@ -44,16 +43,16 @@ class GraphMaker {
   void make(const std::string& tier, int ieta, double eta1, double eta2, const std::string& type,
             const std::string& sample, int ialpha, double alpha, TDirectory& dout);
   std::string objectPath(const std::string& tier, double eta1, double eta2, const std::string& type,
-                         const std::string& sample, const std::string& parent, double alpha) const;
+                         const std::string& sample, double alpha) const;
   TDirectory& inputFor(const std::string& sample, const std::string& tier) const;
-  void clean(TGraphErrors& g, const std::string& tier, const std::string& type, const std::string& sample,
-             const std::string& parent, int ieta, int ialpha, bool isFlavorMc) const;
+  void clean(TGraphErrors& g, const std::string& tier, const std::string& type, const std::string& sample, int ieta,
+             int ialpha) const;
   static void ratioErrors(TGraphErrors& g, const TGraphErrors& gd, const TGraphErrors& gm);
   void multijetRatio(TGraphErrors& g, const std::string& type, const TGraphErrors& gd, const TGraphErrors& gm) const;
   void applyCorrections(TGraphErrors& g, const std::string& tier, const std::string& type,
                         const std::string& sample) const;
   void setStyle(TGraphErrors& g, const std::string& tier, const std::string& type, const std::string& sample,
-                const std::string& parent, double alpha) const;
+                double alpha) const;
   TGraphErrors* graph(const Key& key) const;
   TGraphErrors* adopt(TGraphErrors* graph);
 

@@ -1,14 +1,11 @@
 #include "InputStep.h"
 
-#include <map>
-
 #include "ConfigFile.h"
 #include "JecSysError.h"
 #include "TDirectory.h"
 #include "TF1.h"
-#include "TAttMarker.h"
 #include "TFile.h"
-#include "Rtypes.h"
+#include "TdrStyle.h"
 #include "TextTools.h"
 
 std::pair<double, double> SettingsReader::range(const std::string& key) const {
@@ -52,21 +49,7 @@ void throwWrongType(const std::string& name, const std::string& where) {
 }
 
 int rootConstant(const std::string& name, const std::string& where) {
-  static const std::map<std::string, int> constants = {
-      {"kWhite", kWhite}, {"kBlack", kBlack}, {"kGray", kGray}, {"kRed", kRed}, {"kGreen", kGreen},
-      {"kBlue", kBlue}, {"kYellow", kYellow}, {"kMagenta", kMagenta}, {"kCyan", kCyan}, {"kOrange", kOrange},
-      {"kSpring", kSpring}, {"kTeal", kTeal}, {"kAzure", kAzure}, {"kViolet", kViolet}, {"kPink", kPink},
-      {"kDot", kDot}, {"kPlus", kPlus}, {"kStar", kStar}, {"kCircle", kCircle}, {"kMultiply", kMultiply},
-      {"kFullCircle", kFullCircle}, {"kFullSquare", kFullSquare}, {"kFullTriangleUp", kFullTriangleUp},
-      {"kFullTriangleDown", kFullTriangleDown}, {"kOpenCircle", kOpenCircle}, {"kOpenSquare", kOpenSquare},
-      {"kOpenTriangleUp", kOpenTriangleUp}, {"kOpenDiamond", kOpenDiamond}, {"kOpenCross", kOpenCross},
-      {"kFullStar", kFullStar}, {"kOpenStar", kOpenStar}, {"kOpenTriangleDown", kOpenTriangleDown},
-      {"kFullDiamond", kFullDiamond}, {"kFullCross", kFullCross}};
-  const std::size_t plus = name.find('+');
-  const std::string base = textTools::replaceAll(name.substr(0, plus), " ", "");
-  const auto it = constants.find(base);
-  if (it == constants.end()) throw JecSysError(where + ": unknown ROOT constant '" + name + "'");
-  return it->second + (plus == std::string::npos ? 0 : textTools::toInt(name.substr(plus + 1), where + ": " + name));
+  return TdrStyle::rootConstant(name, where);
 }
 
 std::unique_ptr<TF1> makeFunction(const std::string& name, const std::string& formula, double xmin,

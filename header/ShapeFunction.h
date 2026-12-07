@@ -11,6 +11,7 @@ class ShapeFunction {
   enum class Form {
     Const,            // p0
     Spr,              // p0+p1*pow(x/p2,p3)/(1+pow(x/p2,p3))*(1-pow(x/p2,-p3))      single-pion response
+    SprRun1,          // max(0.,p0+p1*pow(x,p2))                                     Run I single-pion response (fhb)
     Trk,              // p0+p1*pow(x/208.,p2)+p3/x                                  tracking
     Frag,             // p0+p1*(1+(pow(x/p2,p3)-1)/(pow(x/p2,p3)+1))+p4/x+p5*log(x)/x
     L1,               // 1-(p0+p1*log(x)+p2*pow(log(x),2))/x                        offset

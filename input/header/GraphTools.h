@@ -2,6 +2,7 @@
 // Graph helpers of the input creation: the parts of tools.C that the macros use, with the
 // same arithmetic (so the results are the same to the last bit).
 #include <memory>
+#include <string>
 
 class TGraphErrors;
 
@@ -25,8 +26,15 @@ std::unique_ptr<TGraphErrors> diffGraphs(const TGraphErrors& g1, const TGraphErr
 // ey = oplus(ey1/y1, ey2/y2) * |y| * erry. Name "ratio_<g1>_<g2>".
 std::unique_ptr<TGraphErrors> ratioGraphs(const TGraphErrors& g1, const TGraphErrors& g2, double erry = 1);
 
-// Inverse-variance average of the points of g1 and g2 that are each other's closest in x
-// (tools::mergeGraphs). Default name and attributes.
-std::unique_ptr<TGraphErrors> mergeGraphs(const TGraphErrors& g1, const TGraphErrors& g2);
+// Weighting of mergeGraphs: inverseVariance w_i ~ 1/ey_i^2 (tools::mergeGraphs of UL16),
+// sigma w1 = ey2/(ey1+ey2), w2 = ey1/(ey1+ey2) (tools::mergeGraphs of UL17, UL18).
+enum class MergeWeights { inverseVariance, sigma };
+MergeWeights parseMergeWeights(const std::string& name);  // "inverseVariance" or "sigma"
+
+// Weighted average of the points of g1 and g2 that are each other's closest in x
+// (tools::mergeGraphs): y = w1 y1 + w2 y2, ey = oplus(w1 ey1, w2 ey2), x and ex alike.
+// Unpaired points are dropped. Default name and attributes.
+std::unique_ptr<TGraphErrors> mergeGraphs(const TGraphErrors& g1, const TGraphErrors& g2,
+                                          MergeWeights weights = MergeWeights::inverseVariance);
 
 }  // namespace graphTools

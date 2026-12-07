@@ -17,6 +17,7 @@ const std::map<std::string, FormInfo>& forms() {
   static const std::map<std::string, FormInfo> table = {
       {"const", {Form::Const, 1}},
       {"spr", {Form::Spr, 4}},
+      {"sprRun1", {Form::SprRun1, 3}},
       {"trk", {Form::Trk, 4}},
       {"frag", {Form::Frag, 6}},
       {"l1", {Form::L1, 3}},
@@ -53,6 +54,8 @@ double ShapeFunction::operator()(double x) const {
     case Form::Spr:
       return p[0] + p[1] * power(x / p[2], p[3]) / (1 + power(x / p[2], p[3])) *
                         (1 - power(x / p[2], -p[3]));
+    case Form::SprRun1:
+      return TMath::Max(0., p[0] + p[1] * power(x, p[2]));
     case Form::Trk:
       return p[0] + p[1] * power(x / 208., p[2]) + p[3] / x;
     case Form::Frag:

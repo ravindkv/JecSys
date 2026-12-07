@@ -68,28 +68,15 @@ TGraphErrors* GraphMaker::graph(const Key& key) const {
 }
 
 void GraphMaker::makeCorrectionFunctions() {
-  const std::string where = "reprocess corrections";
-  for (const auto& [key, spec] : {std::pair<const char*, const ReprocessSettings::Correction*>{"zeeMass", &cfg_.zeeMass},
-                                  {"zmmMass", &cfg_.zmmMass}, {"gamMass", &cfg_.gamMass}}) {
-    if (!spec->apply) continue;
-    auto f1 = inputTools::makeFunction(std::string("f1") + key, cfg_.massFormula, spec->xmin, spec->xmax, where);
-    f1->SetParameters(spec->parameters.data());
-    functions_[key] = std::move(f1);
-  }
-  const ReprocessSettings::Correction& mjb = cfg_.multijetRecoilScale;
-  if (mjb.apply) {
-    auto f1 = inputTools::makeFunction("f1mjb", mjb.formula, mjb.xmin, mjb.xmax, where);
-    f1->SetParameters(mjb.parameters.data());
-    functions_["multijetRecoilScale"] = std::move(f1);
-  }
-  for (const auto& [key, f1] : functions_) {
-    const std::size_t given = key == "multijetRecoilScale" ? mjb.parameters.size()
-                              : key == "zeeMass"           ? cfg_.zeeMass.parameters.size()
-                              : key == "zmmMass"           ? cfg_.zmmMass.parameters.size()
-                                                           : cfg_.gamMass.parameters.size();
-    if (static_cast<int>(given) != f1->GetNpar()) {
-      throw JecSysError(where + ": " + key + " needs " + std::to_string(f1->GetNpar()) + " parameters");
+  for (const ReprocessSettings::Correction& c : cfg_.corrections) {
+    if (!c.apply || c.formula.empty()) continue;
+    const std::string where = "reprocess corrections." + c.key;
+    auto f1 = inputTools::makeFunction("f1" + c.key, c.formula, c.xmin, c.xmax, where);
+    if (static_cast<int>(c.parameters.size()) != f1->GetNpar()) {
+      throw JecSysError(where + ": needs " + std::to_string(f1->GetNpar()) + " parameters");
     }
+    f1->SetParameters(c.parameters.data());
+    functions_[c.key] = std::move(f1);
   }
 }
 
@@ -132,19 +119,14 @@ void GraphMaker::makeAll(TDirectory& out) {
 }
 
 TDirectory& GraphMaker::inputFor(const std::string& sample, const std::string& tier) const {
-  std::string key = sample;
-  if (sample == "pfjet") {
-    key = "pfjet_" + tier;
-  } else if (!inputs_.count(sample)) {
-    key = samples_.parent(sample);
-  }
+  const std::string key = sample == "pfjet" ? "pfjet_" + tier : sample;
   const auto it = inputs_.find(key);
   if (it == inputs_.end()) throw JecSysError("reprocess: no input file for sample " + sample + " (" + tier + ")");
   return *it->second;
 }
 
 std::string GraphMaker::objectPath(const std::string& tier, double eta1, double eta2, const std::string& type,
-                                   const std::string& sample, const std::string& parent, double alpha) const {
+                                   const std::string& sample, double alpha) const {
   const auto& names = cfg_.names;
   const auto& paths = cfg_.paths;
   const auto name = [&](const std::map<std::string, std::string>& map, const std::string& key) {
@@ -158,48 +140,40 @@ std::string GraphMaker::objectPath(const std::string& tier, double eta1, double 
                         {"eta1", eta1},          {"eta2", eta2},           {"alpha100", 100.0 * alpha},
                         {"eta1x10", 10.0 * eta1}, {"eta2x10", 10.0 * eta2}, {"eta1x1001", 10.01 * eta1},
                         {"eta2x1001", 10.01 * eta2}, {"corLevel", corLevel_}};
+  const auto path = [&](const std::string& key) {
+    const auto it = paths.find(key);
+    if (it == paths.end()) throw JecSysError("Reprocess.json (" + epochName_ + "): no paths." + key);
+    return it->second;
+  };
   std::string pattern;
   if (sample == "pfjet") {
-    pattern = paths.at(type == "rho" ? "pfjetRho" : "pfjet");
+    pattern = path(type == "rho" ? "pfjetRho" : "pfjet");
   } else if (sample == "incjet") {
-    pattern = paths.at("incjet");
-    values.emplace("incjetEra", cfg_.inputs.incjetEra);
+    pattern = path("incjet");
+    values.emplace("incjetEra", cfg_.incjetEra);
   } else if (sample == "hadw") {
-    pattern = paths.at("hadw");
+    pattern = path("hadw");
     values.emplace("name", name(names.hadw, type));
   } else if (sample == "multijet") {
-    pattern = paths.at("multijet");
+    pattern = path("multijet");
     values.emplace("tierName", name(names.multijet, tier));
     values.emplace("name", name(names.multijet, tier + type));
   } else if (sample == "gamjet") {
     const auto& g = names.gamjet;
     if (type == "counts") {
-      pattern = paths.at("gamjetCounts");
+      pattern = path("gamjetCounts");
       values.emplace("mpfName", name(g, "mpfchs1"));
       values.emplace("tierSuffix", name(g, tier == "ratio" ? "data" : tier));
       values.emplace("name", name(g, "counts"));
     } else {
-      pattern = paths.at("gamjet");
+      pattern = path("gamjet");
       values.emplace("name", name(g, type));
       values.emplace("tierSuffix", name(g, tier));
     }
-  } else if (parent == "gamjet") {
-    pattern = paths.at("gamjetFlavor");
   } else if (sample == "zeejet" || sample == "zmmjet") {
-    pattern = paths.at("zll");
+    pattern = path("zll");
     values.emplace("tierName", name(names.zll, tier));
     values.emplace("name", name(names.zll, type));
-  } else if (sample == "zjet") {
-    pattern = paths.at(cfg_.fractions.count(type) || type == "rho" ? "zjetProfile" : "zjet");
-    values.emplace("tierName", name(names.zjet, tier));
-    values.emplace("name", name(names.zjet, type));
-  } else if (parent == "zjet") {
-    pattern = paths.at("zjetFlavor");
-    const char gen = samples_.generator(sample);
-    values.emplace("tierName", name(names.zjet, tier));
-    values.emplace("name", name(names.zjet, type));
-    values.emplace("tag", name(names.zjetTags, std::string(1, samples_.tag(sample))));
-    values.emplace("gen", tier == "mc" && gen ? name(names.zjetGens, std::string(1, gen)) : std::string());
   } else {
     throw JecSysError("reprocess: no object path for sample " + sample);
   }
@@ -208,8 +182,6 @@ std::string GraphMaker::objectPath(const std::string& tier, double eta1, double 
 
 void GraphMaker::make(const std::string& tier, int ieta, double eta1, double eta2, const std::string& type,
                       const std::string& sample, int ialpha, double alpha, TDirectory& dout) {
-  const std::string parent = samples_.parent(sample);
-  const bool isFlavorMc = samples_.isFlavorMc(sample);
   const std::string name = formatTemplate("{type}_{sample}_a{alpha:1.0f}",
                                           {{"type", type}, {"sample", sample}, {"alpha", 100.0 * alpha}});
   const Key key{tier, type, sample, ieta, ialpha};
@@ -218,7 +190,7 @@ void GraphMaker::make(const std::string& tier, int ieta, double eta1, double eta
   std::string op;
   if (tier == "ratio") {
     for (const ReprocessSettings::Rule& rule : cfg_.ratioFromDataMc) {
-      if (rule.matches(sample, parent, type)) {
+      if (rule.matches(sample, type)) {
         op = rule.op;
         break;
       }
@@ -231,16 +203,19 @@ void GraphMaker::make(const std::string& tier, int ieta, double eta1, double eta
     obj = adopt((op == "ratio" ? graphTools::ratioGraphs(gd, gm) : graphTools::diffGraphs(gd, gm)).release());
   } else if (sample == "zlljet") {
     TGraphErrors* merged = adopt(graphTools::mergeGraphs(*graph({tier, type, "zeejet", ieta, ialpha}),
-                                                         *graph({tier, type, "zmmjet", ieta, ialpha}))
+                                                         *graph({tier, type, "zmmjet", ieta, ialpha}),
+                                                         cfg_.zllMergeWeights)
                                      .release());
-    const Points p(*merged);
-    for (int i = p.size() - 1; i != -1; --i) {
-      if (p.x[i] < cfg_.zllMergePtMin) merged->RemovePoint(i);
+    if (cfg_.zllMergePtMin) {
+      const Points p(*merged);
+      for (int i = p.size() - 1; i != -1; --i) {
+        if (p.x[i] < *cfg_.zllMergePtMin) merged->RemovePoint(i);
+      }
     }
     obj = merged;
   } else {
     TDirectory& input = inputFor(sample, tier);
-    const std::string path = objectPath(tier, eta1, eta2, type, sample, parent, alpha);
+    const std::string path = objectPath(tier, eta1, eta2, type, sample, alpha);
     obj = input.Get(path.c_str());
     if (!obj) {
       char buffer[128];
@@ -295,7 +270,7 @@ void GraphMaker::make(const std::string& tier, int ieta, double eta1, double eta
   gOrig->SetName(name.c_str());
 
   // 4. cleaning: large errors, pT ranges, low event counts
-  clean(g, tier, type, sample, parent, ieta, ialpha, isFlavorMc);
+  clean(g, tier, type, sample, ieta, ialpha);
 
   // 5. ratio-tier uncertainties and multijet ratio from data and MC
   if (sample == "hadw" && tier == "ratio") {
@@ -328,19 +303,21 @@ void GraphMaker::make(const std::string& tier, int ieta, double eta1, double eta
   }
 
   // 7. write the uncleaned and the final graph
-  dout.cd("orig");
-  gOrig->Write();
+  if (cfg_.writeOrig) {
+    dout.cd("orig");
+    gOrig->Write();
+  }
   dout.cd();
   g.SetName(name.c_str());
   g.UseCurrentStyle();
-  setStyle(g, tier, type, sample, parent, alpha);
+  setStyle(g, tier, type, sample, alpha);
   g.SetDrawOption("SAMEP");
   g.Write();
   graphs_[key] = &g;
 }
 
 void GraphMaker::setStyle(TGraphErrors& g, const std::string& tier, const std::string& type, const std::string& sample,
-                          const std::string& parent, double alpha) const {
+                          double alpha) const {
   const auto& marker = cfg_.marker;
   const auto& color = cfg_.color;
   const bool isFrac = cfg_.fractions.count(type) != 0;
@@ -348,19 +325,12 @@ void GraphMaker::setStyle(TGraphErrors& g, const std::string& tier, const std::s
   g.SetMarkerStyle(markerOf(marker, sample, type));
   g.SetMarkerColor(valueOr0(color, sample));
   g.SetLineColor(valueOr0(color, sample));
-  if (sample == "pfjet" || (isFrac && (sample == "zjet" || sample == "zlljet" || sample == "gamjet")) ||
+  if (sample == "pfjet" || (isFrac && (sample == "zlljet" || sample == "gamjet")) ||
       isMpfComponent) {
     const int mcMarker = markerOf(marker, sample + "_" + tier, type);
     g.SetMarkerStyle(tier == "mc" && mcMarker != 0 ? mcMarker : markerOf(marker, sample, type));
     const int specific = valueOr0(color, sample + "_" + type);
     const int col = specific ? specific : valueOr0(color, sample);
-    g.SetMarkerColor(col);
-    g.SetLineColor(col);
-  }
-  if (parent == "zjet" || parent == "gamjet") {
-    g.SetMarkerStyle(markerOf(marker, parent, type));
-    const int own = valueOr0(color, sample);
-    const int col = own ? own : valueOr0(color, parent);
     g.SetMarkerColor(col);
     g.SetLineColor(col);
   }
@@ -371,10 +341,10 @@ void GraphMaker::setStyle(TGraphErrors& g, const std::string& tier, const std::s
 }
 
 void GraphMaker::clean(TGraphErrors& g, const std::string& tier, const std::string& type, const std::string& sample,
-                       const std::string& parent, int ieta, int ialpha, bool isFlavorMc) const {
+                       int ieta, int ialpha) const {
   std::vector<const ReprocessSettings::Rule*> ranges;
   for (const ReprocessSettings::Rule& rule : cfg_.ptRanges) {
-    if (rule.matches(sample, parent, type)) ranges.push_back(&rule);
+    if (rule.matches(sample, type)) ranges.push_back(&rule);
   }
   const bool useCounts = cfg_.minEventsSamples.count(sample) != 0;
   TH1 *hcount = nullptr, *hmc = nullptr, *hdt = nullptr;
@@ -400,7 +370,7 @@ void GraphMaker::clean(TGraphErrors& g, const std::string& tier, const std::stri
     for (const ReprocessSettings::Rule* rule : ranges) {
       if (pt < rule->lo || (rule->hi && pt > *rule->hi)) outside = true;
     }
-    if (p.ey[i] > cfg_.maxError && !isFlavorMc) {
+    if (p.ey[i] > cfg_.maxError) {
       g.RemovePoint(i);
     } else if (outside) {
       g.RemovePoint(i);
@@ -481,25 +451,25 @@ void GraphMaker::multijetRatio(TGraphErrors& g, const std::string& type, const T
 
 void GraphMaker::applyCorrections(TGraphErrors& g, const std::string& tier, const std::string& type,
                                   const std::string& sample) const {
-  const std::pair<const char*, const ReprocessSettings::Correction*> corrections[] = {
-      {"zmmMass", &cfg_.zmmMass},
-      {"zeeMass", &cfg_.zeeMass},
-      {"gamMass", &cfg_.gamMass},
-      {"gamScale", &cfg_.gamScale},
-      {"multijetRecoilScale", &cfg_.multijetRecoilScale}};
-  for (const auto& [key, spec] : corrections) {
-    if (!(spec->apply && sample == spec->sample && spec->tiers.count(tier) && spec->types.count(type))) continue;
-    if (tier == "ratio" && spec->notRatioTypes.count(type)) continue;
+  for (const ReprocessSettings::Correction& c : cfg_.corrections) {
+    if (!c.matches(tier, type, sample)) continue;
     const Points p(g);
-    const std::string which(key);
-    if (which == "gamScale") {
-      for (int i = 0; i != p.size(); ++i) g.SetPoint(i, p.x[i], p.y[i] * spec->value);
-    } else if (which == "multijetRecoilScale") {
-      const TF1& f1 = *functions_.at(which);
-      for (int i = 0; i != p.size(); ++i) g.SetPoint(i, p.x[i], p.y[i] / f1.Eval(p.x[i]) * spec->scale);
-    } else {
-      const TF1& f1 = *functions_.at(which);
-      for (int i = 0; i != p.size(); ++i) g.SetPoint(i, p.x[i], p.y[i] * f1.Eval(spec->ptFactor * p.x[i]));
+    if (c.op == "scale") {
+      for (int i = 0; i != p.size(); ++i) g.SetPoint(i, p.x[i], p.y[i] * c.value);
+      continue;
+    }
+    const TF1& f1 = *functions_.at(c.key);
+    for (int i = 0; i != p.size(); ++i) {
+      double y = p.y[i];
+      if (c.op == "multiply") {
+        y = y * f1.Eval(c.ptFactor * p.x[i]);
+      } else if (c.op == "divide") {
+        y = y / f1.Eval(p.x[i]) * c.value;
+      } else {  // jerHybrid: kHybridOverLead = 1/(1 + 0.01 k0)
+        const double kHybridOverLead = 1. / (1 + 0.01 * f1.Eval(p.x[i]));
+        y = y * kHybridOverLead;
+      }
+      g.SetPoint(i, p.x[i], y);
     }
   }
 }

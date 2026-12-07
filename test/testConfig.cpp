@@ -7,7 +7,9 @@
 #include <limits>
 
 #include "ConfigFile.h"
+#include "DpFigure.h"
 #include "Inputs.h"
+#include "MakeCard.h"
 #include "TestTools.h"
 #include "TextTools.h"
 
@@ -99,7 +101,13 @@ void testInputs() {
   CHECK(inputs.resolvePath("{protolab}/Summer19UL18/a.root") == "../JERCProtoLab/Summer19UL18/a.root");
   CHECK(inputs.resolvePath("plain/path.root") == "plain/path.root");
   CHECK(inputs.epoch("2016GH").forfit == "input/forfit/reprocess/jecdata2016GH.root");
-  CHECK(inputs.epoch("2016GH").ptBinning.file == "input/prefit/DP2021033V2/drawDeltaJEC_16ULJECV5_vsBCDEF.root");
+  CHECK(inputs.resolvePath("{dp}/UL18/x.root") == "../jecsysdp2021033/UL18/x.root");
+  CHECK(inputs.epoch("2016GH").ptBinning.file ==
+        "../jecsysdp2021033/JERCProtoLab/Summer19UL16/L3Residual_incljet/drawDeltaJEC_16ULJECV5_vsBCDEF.root");
+  CHECK(inputs.epoch("2016GH").refIov == "2016BCDEF");
+  CHECK(inputs.epoch("2016GH").physicsModel == "JesModel9");
+  CHECK(inputs.epoch("2017BCDEF").physicsModel == "JesModel2");
+  CHECK(inputs.epoch("2017BCDEF").corLevel == "L1L2Res");
   CHECK(throwsError([&] { inputs.resolvePath("{nope}/x"); }, "unknown key 'nope'"));
   CHECK(throwsError([&] { inputs.root("nope"); }, "no root 'nope'"));
 }
@@ -128,11 +136,34 @@ void testAllConfigs() {
 
 }  // namespace
 
+// The settings of the classes that read their configuration at run time are valid for
+// every epoch (types, ranges, names), not only mergeable.
+void testParsedConfigs() {
+  const Inputs inputs("config/Inputs.json");
+  const ConfigFile makeCard("config/MakeCard.json");
+  const ConfigFile dpFigure("config/DpFigure.json");
+  for (const std::string& name : inputs.epochNames()) {
+    const Epoch& epoch = inputs.epoch(name);
+    try {
+      MakeCardConfig::fromJson(makeCard.resolve(epoch.era, name), "MakeCard.json (" + name + ")");
+      const DpFigureConfig figure = DpFigureConfig::fromJson(dpFigure.resolve(epoch.era, name), "DpFigure.json (" + name + ")");
+      CHECK(!figure.lumiText.empty());
+      CHECK(figure.figures.size() == 1);
+      // DP-2021-033 shows the doubly shifted figure for UL16 (L1L2L3Res), the shifted one otherwise
+      CHECK(figure.figures[0] == (epoch.corLevel == "L1L2L3Res" ? "doublyShifted" : "shifted"));
+    } catch (const JecSysError& error) {
+      std::cout << "  " << error.what() << "\n";
+      CHECK(false);
+    }
+  }
+}
+
 int main() {
   std::filesystem::create_directories("obj/test");
   testFormatTemplate();
   testOverrideKeys();
   testInputs();
   testAllConfigs();
+  testParsedConfigs();
   return testTools::finish("testConfig");
 }

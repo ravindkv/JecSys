@@ -46,9 +46,10 @@ std::pair<double, double> firstInBin(double ptmin, double ptmax, const Points& p
 }
 
 SoftRad::Function parseFunction(const SettingsReader& functions, const std::string& role) {
-  const SettingsReader f = functions.child(role, {"name", "formula", "range"});
+  const SettingsReader f = functions.child(role, {"name", "formula", "range", "rootRange"});
   const auto [xmin, xmax] = f.range("range");
-  return {f.get<std::string>("name"), f.get<std::string>("formula"), xmin, xmax};
+  const auto [rootMin, rootMax] = f.range("rootRange");
+  return {f.get<std::string>("name"), f.get<std::string>("formula"), xmin, xmax, rootMin, rootMax};
 }
 
 SoftRad::ModelParameters parseModel(const SettingsReader& model, const std::string& key) {
@@ -69,7 +70,7 @@ void requireAll(const std::vector<std::string>& list, const std::set<std::string
 
 SoftRad::Settings SoftRad::Settings::parse(const nlohmann::json& json, const std::string& where) {
   const SettingsReader r(json, where,
-                         {"readDirs", "readMethods", "writeDirs", "methods", "flavors", "samples", "alphaRef",
+                         {"readDirs", "readMethods", "writeDirs", "methods", "samples", "alphaRef",
                           "countsFrom", "model", "functions", "checks", "names", "hdmClone", "fsrComponents"});
   Settings s;
   s.readDirs = r.get<std::vector<std::string>>("readDirs");
@@ -84,14 +85,13 @@ SoftRad::Settings SoftRad::Settings::parse(const nlohmann::json& json, const std
   for (const std::string& dir : s.writeDirs) {
     if (dir != "ratio" && dir != "data" && dir != "mc") throw JecSysError(where + ": writeDirs are ratio, data, mc");
   }
-  s.flavors = r.get<std::string>("flavors");
   s.samples = r.get<std::map<std::string, std::vector<std::string>>>("samples");
   s.alphaRef = r.get<std::map<std::string, int>>("alphaRef");
   if (!s.alphaRef.count("default")) throw JecSysError(where + ": alphaRef needs a 'default'");
   s.alphaRefDefault = s.alphaRef.at("default");
   s.countsFrom = r.get<std::map<std::string, std::string>>("countsFrom");
 
-  const SettingsReader model = r.child("model", {"default", "multijet", "variations", "k", "rootRange"});
+  const SettingsReader model = r.child("model", {"default", "multijet", "variations", "k"});
   s.modelDefault = parseModel(model, "default");
   s.modelMultijet = parseModel(model, "multijet");
   const SettingsReader variations = model.child("variations", {"dRnd", "dRnm", "dRud", "dRum"});
@@ -100,7 +100,6 @@ SoftRad::Settings SoftRad::Settings::parse(const nlohmann::json& json, const std
   s.dRud = variations.get<double>("dRud");
   s.dRum = variations.get<double>("dRum");
   s.k = model.get<double>("k");
-  std::tie(s.rootMin, s.rootMax) = model.range("rootRange");
 
   const SettingsReader functions = r.child("functions", {"mpf", "ptbal", "mpfMultijet", "ptbalMultijet"});
   s.mpf = parseFunction(functions, "mpf");
@@ -109,9 +108,11 @@ SoftRad::Settings SoftRad::Settings::parse(const nlohmann::json& json, const std
   s.ptbalMultijet = parseFunction(functions, "ptbalMultijet");
 
   const SettingsReader checks =
-      r.child("checks", {"multijetMpf", "zjetMpf", "zjetMpfWarning", "ptbalWarning", "sumRuleWarning"});
+      r.child("checks", {"multijetMpf", "zjetMpf", "zjetMpfZeroExempt", "zjetMpfWarning", "ptbalWarning",
+                         "sumRuleWarning"});
   s.multijetMpf = checks.get<double>("multijetMpf");
   s.zjetMpf = checks.get<double>("zjetMpf");
+  s.zjetMpfZeroExempt = checks.get<bool>("zjetMpfZeroExempt");
   s.zjetMpfWarning = checks.get<double>("zjetMpfWarning");
   s.ptbalWarning = checks.get<double>("ptbalWarning");
   s.sumRuleWarning = checks.get<double>("sumRuleWarning");
@@ -149,38 +150,11 @@ SoftRad::SoftRad(const Epoch& epoch, const nlohmann::json& stepArguments, bool v
 
 std::string SoftRad::name() const { return "softRad_" + std::to_string(static_cast<int>(10 * etamax_)); }
 
-std::vector<std::string> SoftRad::expandSamples(const std::vector<std::string>& patterns, const std::string& flavors,
-                                                std::set<std::string>& mcOnly) {
-  std::vector<std::string> samples;
-  for (const std::string& pattern : patterns) {
-    const auto ends = [&](const char* suffix) {
-      const std::string s(suffix);
-      return pattern.size() >= s.size() && pattern.compare(pattern.size() - s.size(), s.size(), s) == 0;
-    };
-    if (ends("**")) {
-      const std::string base = pattern.substr(0, pattern.size() - 2);
-      for (char tag : flavors) {
-        for (char gen : flavors) {
-          samples.push_back(base + tag + gen);
-          mcOnly.insert(samples.back());
-        }
-      }
-    } else if (ends("*")) {
-      const std::string base = pattern.substr(0, pattern.size() - 1);
-      for (char tag : flavors) samples.push_back(base + tag);
-    } else {
-      samples.push_back(pattern);
-    }
-  }
-  return samples;
-}
-
 void SoftRad::run(const std::string& path) {
   const Settings& cfg = settings_;
   const std::string eta = formatTemplate(cfg.etaDirName, {{"eta1", static_cast<int>(10 * etamin_)},
                                                           {"eta2", static_cast<int>(10 * etamax_)}});
-  std::set<std::string> mcOnly;
-  const std::vector<std::string> samples = expandSamples(cfg.samples.at(eta), cfg.flavors, mcOnly);
+  const std::vector<std::string>& samples = cfg.samples.at(eta);
   if (verbose_) std::printf("Calling softrad3(%g,%g) for epoch %s\n", etamin_, etamax_, epoch_.name.c_str());
 
   inputTools::requireFile(path, name());
@@ -195,7 +169,6 @@ void SoftRad::run(const std::string& path) {
   for (const std::string& d : cfg.readDirs) {
     for (const std::string& m : cfg.readMethods) {
       for (const std::string& s : samples) {
-        if (mcOnly.count(s) && d != "mc") continue;
         const int ref = cfg.alphaRef.count(s) ? cfg.alphaRef.at(s) : cfg.alphaRefDefault;
         if (m == "counts") {
           const std::string sample = cfg.countsFrom.count(s) ? cfg.countsFrom.at(s) : s;
@@ -221,27 +194,17 @@ void SoftRad::run(const std::string& path) {
   for (const std::string& d : cfg.writeDirs) {
     for (const std::string& m : cfg.methods) {
       for (const std::string& s : samples) {
-        const bool flavorMc = mcOnly.count(s) != 0;
-        const std::string src = flavorMc ? "mc" : "data";  // placeholder for missing data
-        TH1* h = hs.at({src, s});
-        const Points& g0 = gs.at({src, "mpfchs1", s});
-        const Points& g1 = gs.at({src, "mpf1", s});
-        const Points& gn = gs.at({src, "mpfn", s});
-        const Points& gu = gs.at({src, "mpfu", s});
+        TH1* h = hs.at({"data", s});
+        const Points& g0 = gs.at({"data", "mpfchs1", s});
+        const Points& g1 = gs.at({"data", "mpf1", s});
+        const Points& gn = gs.at({"data", "mpfn", s});
+        const Points& gu = gs.at({"data", "mpfu", s});
         const Points& h0 = gs.at({"mc", "mpfchs1", s});
         const Points& h1 = gs.at({"mc", "mpf1", s});
         const Points& hn = gs.at({"mc", "mpfn", s});
         const Points& hu = gs.at({"mc", "mpfu", s});
-        Points gm, gp;
-        if (flavorMc) {  // placeholder for the missing data ratio: MC with y = 1
-          gm = gs.at({"mc", "mpfchs1", s});
-          gp = gs.at({"mc", "ptchs", s});
-          gm.y.assign(gm.x.size(), 1.0);
-          gp.y.assign(gp.x.size(), 1.0);
-        } else {
-          gm = gs.at({"ratio", "mpfchs1", s});
-          gp = gs.at({"ratio", "ptchs", s});
-        }
+        const Points& gm = gs.at({"ratio", "mpfchs1", s});
+        const Points& gp = gs.at({"ratio", "ptchs", s});
 
         // Clones are attached to gROOT (the current directory), as in the macro.
         std::unique_ptr<TH1> hdm(static_cast<TH1*>(h->Clone(cfg.hdmClone.c_str())));
@@ -285,6 +248,7 @@ void SoftRad::run(const std::string& path) {
           // The HDM model solved for R1 with the given Rn, Ru; data and MC differ in the
           // measured inputs.
           TF1* function;
+          const Function* settings;
           std::function<std::vector<double>(double, double)> dataParameters, mcParameters;
           if (isMultijet) {
             // turn <Rlead>/<Rrecoil> back into A = (R0-1)/(R0+1) and B = (R1-1)/(R1+1)
@@ -293,17 +257,19 @@ void SoftRad::run(const std::string& path) {
             const double pnd = cfg.k * rn / (2 + rn), pud = cfg.k * ru / (2 + ru);
             const double pnm = cfg.k * qn / (2 + qn), pum = cfg.k * qu / (2 + qu);
             function = m == "mpfchs1" ? fMpfMultijet.get() : fPtbalMultijet.get();
+            settings = m == "mpfchs1" ? &cfg.mpfMultijet : &cfg.ptbalMultijet;
             dataParameters = [=](double rnx, double rux) { return std::vector<double>{measD, pnd, pud, rnx, rux, r2}; };
             mcParameters = [=](double rnx, double rux) { return std::vector<double>{measM, pnm, pum, rnx, rux, r2}; };
           } else {
             const double measD = m == "mpfchs1" ? r0 : r1, measM = m == "mpfchs1" ? q0 : q1;
             function = m == "mpfchs1" ? fMpf.get() : fPtbal.get();
+            settings = m == "mpfchs1" ? &cfg.mpf : &cfg.ptbal;
             dataParameters = [=](double rnx, double rux) { return std::vector<double>{measD, rn, ru, rnx, rux}; };
             mcParameters = [=](double rnx, double rux) { return std::vector<double>{measM, qn, qu, rnx, rux}; };
           }
           const auto rootOf = [&](const std::vector<double>& parameters) {
             function->SetParameters(parameters.data());
-            return function->GetX(0, cfg.rootMin, cfg.rootMax);
+            return function->GetX(0, settings->rootMin, settings->rootMax);
           };
           const double rd = rootOf(dataParameters(rnD, ruD));
           const double rm = rootOf(mcParameters(rnM, ruM));
@@ -343,7 +309,9 @@ void SoftRad::run(const std::string& path) {
           if (isMultijet) {
             if (mpfDiff > cfg.multijetMpf) throw fail();
           } else if (m == "mpfchs1") {
-            if (mpfDiff > cfg.zjetMpfWarning && !(mpfDiff < cfg.zjetMpf || mpf == 0)) throw fail();
+            if (mpfDiff > cfg.zjetMpfWarning && !(mpfDiff < cfg.zjetMpf || (cfg.zjetMpfZeroExempt && mpf == 0))) {
+              throw fail();
+            }
           } else if (verbose_ && std::fabs(r1 / q1 - ptbal) > cfg.ptbalWarning) {
             std::printf("*i=%d pt=%g r1/q1=%g mpf=%g\n", i, center, r1 / q1, mpf);
           }

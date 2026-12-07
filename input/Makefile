@@ -5,19 +5,20 @@
 # ../config/Inputs.json. Run it as make -C input (or make inputs from the top level).
 #
 #   make                 build, then make the pre-fit files of the epochs in EPOCHS
-#   make 2016GH          one epoch (make -j runs several epochs in parallel)
-#   make 2016BCDEF       the reference IOV of 2016 (its file is shipped; not in EPOCHS)
+#   make 2016GH          one epoch (make -j runs several epochs in parallel; the epochs
+#                        do not depend on each other)
 #   make lib             only build the libraries (obj/libjecinput.a, obj/libcondformats.a)
 #   make bin             ... and input/jecMakeInputs (run it from the repository root)
-#   make test            unit tests (test/*.cpp) and the byte-parity test (test/parity.sh)
+#   make test            unit tests (test/*.cpp) and the parity test against the DP-2021-033
+#                        reference snapshots (test/parity.sh)
 #   make clean           remove the build products (obj/, jecMakeInputs), not the jecdata files
 #
-# Each epoch runs the chain of config/InputChain.json: reprocess -> softRad (x2) ->
-# globalFitSyst -> globalFitRenormPF. Keep -O2 and add neither -ffast-math nor
-# -march=native: FMA contractions would change the last bits, and the output is checked
-# byte for byte against the goldens made by the ROOT macros the classes replaced.
+# Each epoch runs the chain of config/InputChain.json (was mk_reprocess.C of the
+# DP-2021-033 parts): reprocess -> softRadAlpha -> [softRad, UL16 only] -> globalFitSyst.
+# Keep -O2 and add neither -ffast-math nor -march=native: FMA contractions would change the
+# last bits of the outputs, which are checked against the DP-2021-033 reference snapshots.
 
-EPOCHS     ?= 2016GH 2017BCDEF 2018ABCD
+EPOCHS     ?= 2016BCDEF 2016GH 2017BCDEF 2018ABCD
 ALL_EPOCHS := 2016BCDEF 2016GH 2017BCDEF 2018ABCD
 
 all: $(EPOCHS)
@@ -30,7 +31,7 @@ ROOT_CFLAGS := $(shell root-config --cflags)
 CXXFLAGS    := $(ROOT_CFLAGS) -O2 -g -Wall -Wextra -Wshadow -Iheader -I../header \
                $(if $(strip $(JSON_INC)),-isystem $(JSON_INC)) -MMD -MP
 
-LDLIBS      := $(shell root-config --libs)
+LDLIBS      := $(shell root-config --libs) -lMinuit
 
 # The input classes, cpp/*.cpp -> obj/libjecinput.a. Executables (bin/*.cpp, built here
 # in input/) and tests link it with the JEC classes and the shared classes of the top level.

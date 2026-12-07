@@ -1,0 +1,94 @@
+{
+  "_doc": "DpFigure: the global-fit figures of CMS-DP-2021/033 (the canvases c1 'shifted' and c1d 'doubly shifted' of globalFitL3Res.C; the DP shows the shifted one for UL17 and UL18 and the doubly shifted one for UL16). Drawn by the plot step of runFit (and jecPlotFit -e <epoch>) from fit.root, the workspace it was fitted from and the pre-fit file of the epoch (input/forfit/reprocess/jecdata<epoch>.root). Writes plots/globalFitL3res_<figure>.pdf next to fit.root.",
+  "default": {
+    "figures": ["shifted"],
+    "_figuresNote": "shifted: post-fit data (data + fitted nuisance shifts) with the fitted JES, its +-1 sigma (dotted) and the JES bands. doublyShifted: the same with data and fit multiplied by the closure reference (the workspace jesRef, herr_l2l3res) and the bands by the new JES (bands.newJes); needs corLevel L1L2L3Res.",
+    "tdrStyle": "input/config/TdrStyle.json",
+    "_tdrStyleNote": "the style of the input creation (setTDRStyle of tdrstyle_mod15.C), path from the repository root",
+
+    "cmsText": "CMS",
+    "extraText": "Preliminary",
+    "energyText": "13 TeV",
+    "lumiText": null,
+    "_lumiTextNote": "per epoch (was lumimap[epoch])",
+
+    "frame": {
+      "xTitle": "p_{T} (GeV)",
+      "yTitle": "Post-fit jet response (ratio)",
+      "ptRange": [15, 4500],
+      "yRange": [0.9401, 1.0599],
+      "doublyShiftedYRange": [0.94001, 1.05999],
+      "_note": "yRange: _useZoom range of the barrel; the doubly shifted canvas was SetRangeUser(0.94+1e-5, 1.06-1e-5)"
+    },
+    "selectionText": "|#eta|<1.3, #alpha<0.3#rightarrow0",
+    "ptBalanceHeader": "p_{T}^{bal}",
+    "mpfHeader": "MPF",
+    "sampleLabels": { "multijet": "Multijet", "incjet": "Incl. jet", "gamjet": "#gamma+jet", "zlljet": "Z+jet", "hadw": "W>qq'" },
+    "sampleStyles": {
+      "multijet": { "markerSize": 0.5 },
+      "gamjet":   { "markerSize": 0.7, "lineWidth": 3 },
+      "zlljet":   { "color": "kRed" },
+      "hadw":     { "markerSize": 0.5 }
+    },
+    "_sampleStylesNote": "changes of the post-fit points per sample (markerSize, lineWidth, color); the rest of the style and the legend markers are those of the graphs of the pre-fit file",
+
+    "bands": {
+      "jes": "herr",
+      "systematic": "herr_ref",
+      "systematicLabel": "Syst. (tot,abs)",
+      "systematicFillColor": "kYellow+1",
+      "newJes": "herr_dp",
+      "_note": "objects of ratio/<etaBin>/ of the pre-fit file. jes: cyan band of the JES of the epoch; systematic: yellow band (its fill colour, with alpha 0.8, is the one reprocess gave herr_ref: the macro took it over from the same ROOT session); newJes: the JES the doubly shifted canvas is expressed in"
+    },
+    "inclusiveJets": {
+      "enabled": true,
+      "graph": "mpfchs1_incjet_a30",
+      "label": "Incl. jet",
+      "inShifted": true,
+      "inDoublyShifted": false,
+      "jesOfRefIov": "herr_ref",
+      "jesOfRefIovFit": "sys/hjesfit",
+      "_note": "inclusive jets in the legend (enabled) and as points (inShifted, inDoublyShifted), multiplied by the JES of the reference IOV: jesOfRefIov of the pre-fit file for a reference IOV, else jesOfRefIovFit of the reference IOV's fit.root (was gij, hjesfitref)"
+    },
+    "ptBalanceShift": 0.975,
+    "_ptBalanceShiftNote": "the pT balance points are drawn at 0.975 pT so they do not hide the MPF points (shiftPtBal)",
+    "maxUncertainty": 0.05,
+    "_maxUncertaintyNote": "post-fit points with a larger uncertainty are not drawn, except the first point of each graph (_cleanUncert)",
+    "multijetDown": {
+      "ptMax": 300,
+      "markers": { "ptchs": "kOpenTriangleDown", "mpfchs1": "kFullTriangleDown" },
+      "color": "kGray+2",
+      "markerSize": 0.5,
+      "_note": "multijet points shown as the response at the recoil pT (plotMultijetDown, ptmaxMultijetDown)"
+    },
+    "unityLine": false,
+    "_unityLineNote": "dashed line at 1 (UL16)"
+  },
+  "eras": {
+    "UL16APV": {
+      "figures": ["doublyShifted"],
+      "selectionText": "|#eta|<1.3, #alpha<1.0#rightarrow0",
+      "ptBalanceHeader": "DB",
+      "sampleStyles": { "gamjet": { "lineWidth": 1, "_note": "UL16 did not widen the photon+jet error bars (1 is the width of the pre-fit graphs)" } },
+      "unityLine": true
+    },
+    "UL16": {
+      "figures": ["doublyShifted"],
+      "selectionText": "|#eta|<1.3, #alpha<1.0#rightarrow0",
+      "ptBalanceHeader": "DB",
+      "sampleStyles": { "gamjet": { "lineWidth": 1 } },
+      "unityLine": true
+    },
+    "UL17": {
+      "inclusiveJets": { "enabled": false, "inShifted": false }
+    }
+  },
+  "epochs": {
+    "2016BCDEF": { "lumiText": "Run2016BCDEF, 19.8 fb^{-1}", "inclusiveJets": { "inDoublyShifted": true } },
+    "2016GH":    { "lumiText": "Run2016GH, 16.8 fb^{-1}",
+                   "inclusiveJets": { "enabled": false, "inShifted": false,
+                                      "_note": "incjet is a sample of the 2016GH fit, so the macro did not draw it separately (plotIncJet = false)" } },
+    "2017BCDEF": { "lumiText": "2017, 41.5 fb^{-1}" },
+    "2018ABCD":  { "lumiText": "2018, 59.8 fb^{-1}" }
+  }
+}

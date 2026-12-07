@@ -92,7 +92,8 @@ T* get(TDirectory& dir, const std::string& name, const std::string& where) {
 }
 
 // The value of a ROOT colour or marker constant, with an optional offset: "kRed+1",
-// "kFullCircle". Throws JecSysError (naming `where`) for an unknown name.
+// "kFullCircle". Throws JecSysError (naming `where`) for an unknown name. Same as
+// TdrStyle::rootConstant (the fit stage's figures use it too).
 int rootConstant(const std::string& name, const std::string& where);
 
 // new TF1(name, formula, xmin, xmax), with an error if ROOT cannot parse the formula.
